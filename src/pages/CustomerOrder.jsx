@@ -376,13 +376,14 @@ export default function CustomerOrder() {
               console.error(
                 "menu-images bucket does not exist in Supabase Storage",
               );
-              // Fallback to base64
-              const reader = new FileReader();
-              reader.onloadend = () => {
-                itemData.image_url = reader.result;
-                console.log("Using base64 fallback for image");
-              };
-              reader.readAsDataURL(file);
+              // Fallback to base64 - wait for it to complete
+              const base64Url = await new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.readAsDataURL(file);
+              });
+              itemData.image_url = base64Url;
+              console.log("Using base64 fallback for image");
             } else {
               // Upload to Supabase Storage
               console.log(
@@ -408,13 +409,14 @@ export default function CustomerOrder() {
                   "Error uploading image to Supabase Storage:",
                   uploadError,
                 );
-                // Fallback to base64
-                const reader = new FileReader();
-                reader.onloadend = () => {
-                  itemData.image_url = reader.result;
-                  console.log("Using base64 fallback for image");
-                };
-                reader.readAsDataURL(file);
+                // Fallback to base64 - wait for it to complete
+                const base64Url = await new Promise((resolve) => {
+                  const reader = new FileReader();
+                  reader.onloadend = () => resolve(reader.result);
+                  reader.readAsDataURL(file);
+                });
+                itemData.image_url = base64Url;
+                console.log("Using base64 fallback for image");
               } else {
                 // Get public URL
                 const { data: urlData } = supabase.storage
@@ -431,25 +433,27 @@ export default function CustomerOrder() {
                   );
                 } else {
                   console.error("No public URL returned");
-                  // Fallback to base64
-                  const reader = new FileReader();
-                  reader.onloadend = () => {
-                    itemData.image_url = reader.result;
-                    console.log("Using base64 fallback for image");
-                  };
-                  reader.readAsDataURL(file);
+                  // Fallback to base64 - wait for it to complete
+                  const base64Url = await new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(reader.result);
+                    reader.readAsDataURL(file);
+                  });
+                  itemData.image_url = base64Url;
+                  console.log("Using base64 fallback for image");
                 }
               }
             }
           } catch (uploadErr) {
             console.error("Error uploading image:", uploadErr);
-            // Fallback to base64
-            const reader = new FileReader();
-            reader.onloadend = () => {
-              itemData.image_url = reader.result;
-              console.log("Using base64 fallback for image");
-            };
-            reader.readAsDataURL(file);
+            // Fallback to base64 - wait for it to complete
+            const base64Url = await new Promise((resolve) => {
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(reader.result);
+              reader.readAsDataURL(file);
+            });
+            itemData.image_url = base64Url;
+            console.log("Using base64 fallback for image");
           }
         }
 
