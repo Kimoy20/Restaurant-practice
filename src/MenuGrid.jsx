@@ -60,7 +60,13 @@ const FALLBACK_IMAGES = {
     "https://images.unsplash.com/photo-1515002246320-80252b828131?auto=format&fit=crop&q=80&w=800",
 };
 
-export default function MenuGrid({ items, onAdd, onAddNewItem, onDeleteItem, onOpenAddForm }) {
+export default function MenuGrid({
+  items,
+  onAdd,
+  onAddNewItem,
+  onDeleteItem,
+  onOpenAddForm,
+}) {
   const [quantities, setQuantities] = useState({});
 
   const [isAdding, setIsAdding] = useState(false);
@@ -135,6 +141,7 @@ export default function MenuGrid({ items, onAdd, onAddNewItem, onDeleteItem, onO
     }
 
     setIsAdding(false);
+    setShowAddCategory(false);
 
     // Reset form but preserve the current category
     const currentCategory = newItem.category || "Pulutan";
@@ -274,6 +281,7 @@ export default function MenuGrid({ items, onAdd, onAddNewItem, onDeleteItem, onO
     }
 
     setEditingItem(null);
+    setShowAddCategory(false);
     setEditItem({
       name: "",
       description: "",
@@ -347,7 +355,10 @@ export default function MenuGrid({ items, onAdd, onAddNewItem, onDeleteItem, onO
               </h3>
 
               <button
-                onClick={() => setIsAdding(false)}
+                onClick={() => {
+                  setIsAdding(false);
+                  setShowAddCategory(false);
+                }}
                 className="text-ocean-300 hover:text-red-500 font-bold text-xl"
               >
                 ✕
@@ -395,46 +406,78 @@ export default function MenuGrid({ items, onAdd, onAddNewItem, onDeleteItem, onO
                     Category
                   </label>
 
-                  <input
-                    type="text"
-                    list="category-list"
-                    className="w-full px-4 py-3 rounded-xl bg-ocean-50 border border-ocean-100 focus:outline-none focus:ring-2 focus:ring-palm font-medium"
+                  <select
+                    required
+                    className="w-full px-4 py-3 rounded-xl bg-ocean-50 border border-ocean-100 focus:outline-none focus:ring-2 focus:ring-palm font-medium appearance-none cursor-pointer"
                     value={newItem.category}
                     onChange={(e) => {
                       const value = e.target.value;
-                      setNewItem({ ...newItem, category: value });
-
-                      // Auto-add new category if it's not in the list and user presses Enter or Tab
-                      if (value && !getAllCategories().includes(value)) {
-                        const timer = setTimeout(() => {
-                          if (
-                            value &&
-                            !customCategories.includes(value) &&
-                            !["Pulutan", "Main", "Drinks", "Other"].includes(
-                              value,
-                            )
-                          ) {
-                            setCustomCategories((prev) => [...prev, value]);
-                          }
-                        }, 1000); // Add after 1 second of no typing
-                        return () => clearTimeout(timer);
+                      if (value === "__new__") {
+                        // Show input for new category
+                        setNewItem({ ...newItem, category: "" });
+                        setShowAddCategory(true);
+                      } else {
+                        setNewItem({ ...newItem, category: value });
+                        setShowAddCategory(false);
                       }
                     }}
-                    placeholder="Type or select category..."
-                  />
-
-                  <datalist id="category-list">
-                    <option value="Pulutan" />
-                    <option value="Main" />
-                    <option value="Drinks" />
-                    <option value="Other" />
+                  >
+                    <option value="">Select category...</option>
+                    <option value="Pulutan">Pulutan</option>
+                    <option value="Main">Main</option>
+                    <option value="Drinks">Drinks</option>
+                    <option value="Other">Other</option>
                     {customCategories.map((cat) => (
-                      <option key={cat} value={cat} />
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
                     ))}
-                  </datalist>
+                    <option value="__new__">+ Add New Category</option>
+                  </select>
+
+                  {showAddCategory && (
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        type="text"
+                        className="flex-1 px-3 py-2 rounded-lg bg-ocean-50 border border-ocean-100 focus:outline-none focus:ring-2 focus:ring-palm text-sm"
+                        value={newCategory}
+                        onChange={(e) => setNewCategory(e.target.value)}
+                        placeholder="New category name..."
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddCategory();
+                            if (newCategory.trim()) {
+                              setNewItem({
+                                ...newItem,
+                                category: newCategory.trim(),
+                              });
+                              setShowAddCategory(false);
+                            }
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleAddCategory();
+                          if (newCategory.trim()) {
+                            setNewItem({
+                              ...newItem,
+                              category: newCategory.trim(),
+                            });
+                            setShowAddCategory(false);
+                          }
+                        }}
+                        className="px-3 py-2 rounded-lg bg-palm text-white text-xs font-bold hover:bg-palm/80"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  )}
 
                   <p className="text-xs text-ocean-500 mt-1">
-                    Type a new category or select from existing ones
+                    Select from existing categories or add a new one
                   </p>
                 </div>
               </div>
@@ -590,8 +633,6 @@ export default function MenuGrid({ items, onAdd, onAddNewItem, onDeleteItem, onO
                   )}
                 </div>
               </div>
-
-
             </div>
 
             <div className="h-1.5 w-24 bg-gradient-to-r from-ocean-500 via-ocean-300 to-transparent rounded-full shadow-sm" />
@@ -600,126 +641,128 @@ export default function MenuGrid({ items, onAdd, onAddNewItem, onDeleteItem, onO
           {/* Menu Items Grid */}
 
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-4 px-4 sm:px-6 lg:px-8">
-            {list.filter(item => item && item.id).map((item) => (
-              <div
-                key={item.id}
-                className="group h-full rounded-[1.75rem] sm:rounded-[2.5rem] overflow-hidden bg-white/95 backdrop-blur-md border-2 border-white shadow-island hover:shadow-island-lg transition-all duration-500 hover:-translate-y-2 hover:border-ocean-200/50 flex flex-col"
-              >
-                {/* Image Container */}
+            {list
+              .filter((item) => item && item.id)
+              .map((item) => (
+                <div
+                  key={item.id}
+                  className="group h-full rounded-[1.75rem] sm:rounded-[2.5rem] overflow-hidden bg-white/95 backdrop-blur-md border-2 border-white shadow-island hover:shadow-island-lg transition-all duration-500 hover:-translate-y-2 hover:border-ocean-200/50 flex flex-col"
+                >
+                  {/* Image Container */}
 
-                <div className="relative w-full h-40 sm:h-48 lg:h-52 overflow-hidden bg-gradient-to-br from-ocean-50 via-white to-sand-50">
-                  {item.image_url || FALLBACK_IMAGES[item.name] ? (
-                    <img
-                      src={item.image_url || FALLBACK_IMAGES[item.name]}
-                      alt={item.name}
-                      className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-110"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-6xl sm:text-7xl transition-transform duration-700 group-hover:scale-110 group-hover:rotate-6">
-                      {CATEGORY_EMOJIS[category] || "🍽️"}
+                  <div className="relative w-full h-40 sm:h-48 lg:h-52 overflow-hidden bg-gradient-to-br from-ocean-50 via-white to-sand-50">
+                    {item.image_url || FALLBACK_IMAGES[item.name] ? (
+                      <img
+                        src={item.image_url || FALLBACK_IMAGES[item.name]}
+                        alt={item.name}
+                        className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-110"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-6xl sm:text-7xl transition-transform duration-700 group-hover:scale-110 group-hover:rotate-6">
+                        {CATEGORY_EMOJIS[category] || "🍽️"}
+                      </div>
+                    )}
+
+                    {/* Price Tag - positioned at left side bottom of image */}
+                    <div className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 bg-white/80 backdrop-blur-md px-3 py-1 sm:px-4 sm:py-1.5 rounded-full shadow-sm border border-white/50">
+                      <span className="text-ocean-900 font-black text-sm sm:text-base">
+                        ₱{Number(item.price).toFixed(0)}
+                      </span>
                     </div>
-                  )}
 
-                  {/* Price Tag - positioned at left side bottom of image */}
-                  <div className="absolute bottom-3 left-3 sm:bottom-4 sm:left-4 bg-white/80 backdrop-blur-md px-3 py-1 sm:px-4 sm:py-1.5 rounded-full shadow-sm border border-white/50">
-                    <span className="text-ocean-900 font-black text-sm sm:text-base">
-                      ₱{Number(item.price).toFixed(0)}
-                    </span>
+                    {/* Action Buttons - Only show for owner */}
+                    {onDeleteItem && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleEditItem(item)}
+                          className="absolute top-3 left-3 sm:top-4 sm:left-4 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-blue-500/90 backdrop-blur-md flex items-center justify-center text-white hover:bg-blue-600 transition-all shadow-sm border border-white/50 group"
+                          title="Edit item"
+                        >
+                          <span className="text-sm sm:text-base font-bold group-hover:scale-110 transition-transform">
+                            ✏️
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteItem(item.id)}
+                          className="absolute top-3 left-14 sm:top-4 sm:left-14 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-red-500/90 backdrop-blur-md flex items-center justify-center text-white hover:bg-red-600 transition-all shadow-sm border border-white/50 group"
+                          title="Delete item"
+                        >
+                          <span className="text-sm sm:text-base font-bold group-hover:scale-110 transition-transform">
+                            🗑️
+                          </span>
+                        </button>
+                      </>
+                    )}
                   </div>
 
-                  {/* Action Buttons - Only show for owner */}
-                  {onDeleteItem && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => handleEditItem(item)}
-                        className="absolute top-3 left-3 sm:top-4 sm:left-4 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-blue-500/90 backdrop-blur-md flex items-center justify-center text-white hover:bg-blue-600 transition-all shadow-sm border border-white/50 group"
-                        title="Edit item"
-                      >
-                        <span className="text-sm sm:text-base font-bold group-hover:scale-110 transition-transform">
-                          ✏️
-                        </span>
-                      </button>
+                  {/* Content Container */}
 
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteItem(item.id)}
-                        className="absolute top-3 left-14 sm:top-4 sm:left-14 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-red-500/90 backdrop-blur-md flex items-center justify-center text-white hover:bg-red-600 transition-all shadow-sm border border-white/50 group"
-                        title="Delete item"
-                      >
-                        <span className="text-sm sm:text-base font-bold group-hover:scale-110 transition-transform">
-                          🗑️
-                        </span>
-                      </button>
-                    </>
-                  )}
-                </div>
+                  <div className="p-3 sm:p-4 lg:p-6 flex flex-col flex-1">
+                    {/* Title */}
 
-                {/* Content Container */}
+                    <h3 className="font-bold text-ocean-950 text-xs sm:text-sm lg:text-lg group-hover:text-palm transition-colors line-clamp-2 leading-tight">
+                      {item.name}
+                    </h3>
 
-                <div className="p-3 sm:p-4 lg:p-6 flex flex-col flex-1">
-                  {/* Title */}
+                    {/* Description */}
 
-                  <h3 className="font-bold text-ocean-950 text-xs sm:text-sm lg:text-lg group-hover:text-palm transition-colors line-clamp-2 leading-tight">
-                    {item.name}
-                  </h3>
+                    <p className="text-sand-600 text-xs mt-2 flex-1 line-clamp-2 leading-relaxed font-medium">
+                      {item.description || "Fresh and delicious — Mangaon ta!"}
+                    </p>
 
-                  {/* Description */}
+                    {/* Price & Quantity & Button */}
 
-                  <p className="text-sand-600 text-xs mt-2 flex-1 line-clamp-2 leading-relaxed font-medium">
-                    {item.description || "Fresh and delicious — Mangaon ta!"}
-                  </p>
+                    {onAdd && (
+                      <div className="mt-2 sm:mt-3 lg:mt-4 pt-2 sm:pt-3 lg:pt-4 border-t border-ocean-50/50 space-y-2 sm:space-y-3 lg:space-y-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-col">
+                            <span className="text-[8px] sm:text-[9px] lg:text-[10px] uppercase tracking-widest text-sand-400 font-black">
+                              Select Quantity
+                            </span>
+                          </div>
 
-                  {/* Price & Quantity & Button */}
+                          <div className="flex items-center gap-1 bg-ocean-50/50 rounded-[1.25rem] p-1 border border-ocean-100/50 shadow-inner min-w-[70px] sm:min-w-[75px] lg:min-w-[85px] justify-center">
+                            <button
+                              type="button"
+                              onClick={() => updateQuantity(item.id, -1)}
+                              className="w-4 h-4 sm:w-5 h-5 lg:w-6 lg:h-6 rounded-lg flex items-center justify-center text-ocean-700 hover:bg-white hover:shadow-sm transition-all font-bold text-xs sm:text-xs lg:text-sm active:scale-90"
+                            >
+                              −
+                            </button>
 
-                  {onAdd && (
-                    <div className="mt-2 sm:mt-3 lg:mt-4 pt-2 sm:pt-3 lg:pt-4 border-t border-ocean-50/50 space-y-2 sm:space-y-3 lg:space-y-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex flex-col">
-                          <span className="text-[8px] sm:text-[9px] lg:text-[10px] uppercase tracking-widest text-sand-400 font-black">
-                            Select Quantity
-                          </span>
+                            <span className="w-3 sm:w-4 lg:w-5 text-center font-black text-ocean-950 text-[9px] sm:text-[10px] lg:text-xs">
+                              {getQuantity(item.id)}
+                            </span>
+
+                            <button
+                              type="button"
+                              onClick={() => updateQuantity(item.id, 1)}
+                              className="w-4 h-4 sm:w-5 h-5 lg:w-6 lg:h-6 rounded-lg flex items-center justify-center text-ocean-700 hover:bg-white hover:shadow-sm transition-all font-bold text-xs sm:text-xs lg:text-sm active:scale-90"
+                            >
+                              +
+                            </button>
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-1 bg-ocean-50/50 rounded-[1.25rem] p-1 border border-ocean-100/50 shadow-inner min-w-[70px] sm:min-w-[75px] lg:min-w-[85px] justify-center">
-                          <button
-                            type="button"
-                            onClick={() => updateQuantity(item.id, -1)}
-                            className="w-4 h-4 sm:w-5 h-5 lg:w-6 lg:h-6 rounded-lg flex items-center justify-center text-ocean-700 hover:bg-white hover:shadow-sm transition-all font-bold text-xs sm:text-xs lg:text-sm active:scale-90"
-                          >
-                            −
-                          </button>
+                        <button
+                          type="button"
+                          onClick={() => handleAddToCart(item)}
+                          className="w-full btn-primary text-[9px] sm:text-[10px] lg:text-[11px] font-black py-2 sm:py-2.5 lg:py-3 rounded-[1.25rem] transition-all duration-300 group-hover:shadow-ocean-200/50 active:scale-95 flex items-center justify-center gap-2"
+                        >
+                          <span>Add to Cart</span>
 
-                          <span className="w-3 sm:w-4 lg:w-5 text-center font-black text-ocean-950 text-[9px] sm:text-[10px] lg:text-xs">
-                            {getQuantity(item.id)}
+                          <span className="bg-white/20 px-2 py-0.5 rounded-lg text-xs">
+                            +{getQuantity(item.id)}
                           </span>
-
-                          <button
-                            type="button"
-                            onClick={() => updateQuantity(item.id, 1)}
-                            className="w-4 h-4 sm:w-5 h-5 lg:w-6 lg:h-6 rounded-lg flex items-center justify-center text-ocean-700 hover:bg-white hover:shadow-sm transition-all font-bold text-xs sm:text-xs lg:text-sm active:scale-90"
-                          >
-                            +
-                          </button>
-                        </div>
+                        </button>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleAddToCart(item)}
-                        className="w-full btn-primary text-[9px] sm:text-[10px] lg:text-[11px] font-black py-2 sm:py-2.5 lg:py-3 rounded-[1.25rem] transition-all duration-300 group-hover:shadow-ocean-200/50 active:scale-95 flex items-center justify-center gap-2"
-                      >
-                        <span>Add to Cart</span>
-
-                        <span className="bg-white/20 px-2 py-0.5 rounded-lg text-xs">
-                          +{getQuantity(item.id)}
-                        </span>
-                      </button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
         </section>
       ))}
@@ -732,7 +775,10 @@ export default function MenuGrid({ items, onAdd, onAddNewItem, onDeleteItem, onO
               <h3 className="text-2xl font-black text-ocean-950">Edit Item</h3>
 
               <button
-                onClick={() => setEditingItem(null)}
+                onClick={() => {
+                  setEditingItem(null);
+                  setShowAddCategory(false);
+                }}
                 className="text-ocean-300 hover:text-red-500 font-bold text-xl"
               >
                 ✕
@@ -780,27 +826,74 @@ export default function MenuGrid({ items, onAdd, onAddNewItem, onDeleteItem, onO
                     Category
                   </label>
 
-                  <input
-                    type="text"
-                    list="category-list"
-                    className="w-full px-4 py-3 rounded-xl bg-ocean-50 border border-ocean-100 focus:outline-none focus:ring-2 focus:ring-palm font-medium"
+                  <select
+                    required
+                    className="w-full px-4 py-3 rounded-xl bg-ocean-50 border border-ocean-100 focus:outline-none focus:ring-2 focus:ring-palm font-medium appearance-none cursor-pointer"
                     value={editItem.category}
                     onChange={(e) => {
                       const value = e.target.value;
-                      setEditItem({ ...editItem, category: value });
+                      if (value === "__new__") {
+                        setEditItem({ ...editItem, category: "" });
+                        setShowAddCategory(true);
+                      } else {
+                        setEditItem({ ...editItem, category: value });
+                        setShowAddCategory(false);
+                      }
                     }}
-                    placeholder="Type or select category..."
-                  />
-
-                  <datalist id="category-list">
-                    <option value="Pulutan" />
-                    <option value="Main" />
-                    <option value="Drinks" />
-                    <option value="Other" />
+                  >
+                    <option value="">Select category...</option>
+                    <option value="Pulutan">Pulutan</option>
+                    <option value="Main">Main</option>
+                    <option value="Drinks">Drinks</option>
+                    <option value="Other">Other</option>
                     {customCategories.map((cat) => (
-                      <option key={cat} value={cat} />
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
                     ))}
-                  </datalist>
+                    <option value="__new__">+ Add New Category</option>
+                  </select>
+
+                  {showAddCategory && (
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        type="text"
+                        className="flex-1 px-3 py-2 rounded-lg bg-ocean-50 border border-ocean-100 focus:outline-none focus:ring-2 focus:ring-palm text-sm"
+                        value={newCategory}
+                        onChange={(e) => setNewCategory(e.target.value)}
+                        placeholder="New category name..."
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddCategory();
+                            if (newCategory.trim()) {
+                              setEditItem({
+                                ...editItem,
+                                category: newCategory.trim(),
+                              });
+                              setShowAddCategory(false);
+                            }
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleAddCategory();
+                          if (newCategory.trim()) {
+                            setEditItem({
+                              ...editItem,
+                              category: newCategory.trim(),
+                            });
+                            setShowAddCategory(false);
+                          }
+                        }}
+                        className="px-3 py-2 rounded-lg bg-palm text-white text-xs font-bold hover:bg-palm/80"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
