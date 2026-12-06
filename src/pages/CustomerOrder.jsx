@@ -348,6 +348,19 @@ export default function CustomerOrder() {
                 "Error uploading image to Supabase Storage:",
                 uploadError,
               );
+              // Check if bucket doesn't exist
+              if (
+                uploadError.message?.includes("bucket") ||
+                uploadError.message?.includes("not found")
+              ) {
+                alert(
+                  "⚠️ Image upload failed: Please create a 'menu-images' bucket in Supabase Storage dashboard (Storage → New Bucket → menu-images → Public)",
+                );
+              } else {
+                alert(
+                  `⚠️ Image upload failed: ${uploadError.message}. Item will be saved without image.`,
+                );
+              }
             } else {
               // Get public URL
               const { data: urlData } = supabase.storage
@@ -361,6 +374,9 @@ export default function CustomerOrder() {
             }
           } catch (uploadErr) {
             console.error("Error uploading image:", uploadErr);
+            alert(
+              `⚠️ Image upload failed: ${uploadErr.message}. Item will be saved without image.`,
+            );
           }
         }
 
