@@ -376,10 +376,13 @@ export default function CustomerOrder() {
               console.error(
                 "menu-images bucket does not exist in Supabase Storage",
               );
-              alert(
-                "⚠️ Image upload failed: Please create a 'menu-images' bucket in Supabase Storage dashboard first!\n\nSteps:\n1. Go to Supabase Dashboard → Storage\n2. Click 'New Bucket'\n3. Name it 'menu-images'\n4. Set it to Public\n5. Click Create",
-              );
-              // Continue without image
+              // Fallback to base64
+              const reader = new FileReader();
+              reader.onloadend = () => {
+                itemData.image_url = reader.result;
+                console.log("Using base64 fallback for image");
+              };
+              reader.readAsDataURL(file);
             } else {
               // Upload to Supabase Storage
               console.log(
@@ -405,9 +408,13 @@ export default function CustomerOrder() {
                   "Error uploading image to Supabase Storage:",
                   uploadError,
                 );
-                alert(
-                  `⚠️ Image upload failed: ${uploadError.message}. Item will be saved without image.`,
-                );
+                // Fallback to base64
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                  itemData.image_url = reader.result;
+                  console.log("Using base64 fallback for image");
+                };
+                reader.readAsDataURL(file);
               } else {
                 // Get public URL
                 const { data: urlData } = supabase.storage
@@ -424,14 +431,25 @@ export default function CustomerOrder() {
                   );
                 } else {
                   console.error("No public URL returned");
+                  // Fallback to base64
+                  const reader = new FileReader();
+                  reader.onloadend = () => {
+                    itemData.image_url = reader.result;
+                    console.log("Using base64 fallback for image");
+                  };
+                  reader.readAsDataURL(file);
                 }
               }
             }
           } catch (uploadErr) {
             console.error("Error uploading image:", uploadErr);
-            alert(
-              `⚠️ Image upload failed: ${uploadErr.message}. Item will be saved without image.`,
-            );
+            // Fallback to base64
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              itemData.image_url = reader.result;
+              console.log("Using base64 fallback for image");
+            };
+            reader.readAsDataURL(file);
           }
         }
 
