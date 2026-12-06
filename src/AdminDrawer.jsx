@@ -27,7 +27,7 @@ export default function AdminDrawer({ open, onClose }) {
             () => {
               console.log("New order completed, updating dashboard...");
               loadSalesData();
-            }
+            },
           )
           .subscribe();
       }
@@ -42,8 +42,10 @@ export default function AdminDrawer({ open, onClose }) {
   }, [open]);
 
   const loadSalesData = async () => {
-    let globalOrders = [];
+    let supabaseOrders = [];
+    let localOrders = [];
 
+    // Fetch from Supabase
     if (supabase) {
       try {
         const { data, error } = await supabase
@@ -53,14 +55,15 @@ export default function AdminDrawer({ open, onClose }) {
 
         if (!error && data) {
           // Map Supabase columns to the camelCase keys used in the UI
-          globalOrders = data.map(o => ({
+          supabaseOrders = data.map((o) => ({
             id: o.id,
             tableId: o.table_id,
             tableName: o.table_name,
             customerName: o.customer_name,
             total: Number(o.total),
             items: o.items,
-            timestamp: o.timestamp
+            timestamp: o.timestamp,
+            orderType: o.order_type || "dine_in",
           }));
         }
       } catch (err) {
@@ -68,11 +71,32 @@ export default function AdminDrawer({ open, onClose }) {
       }
     }
 
-    // Fallback to local storage if supabase failed or returned nothing
-    if (globalOrders.length === 0) {
-      const local = JSON.parse(localStorage.getItem("global_completed_orders") || "[]");
-      globalOrders = local.reverse();
+    // Fetch from localStorage (for takeout orders and fallback)
+    try {
+      localOrders = JSON.parse(
+        localStorage.getItem("global_completed_orders") || "[]",
+      );
+    } catch (err) {
+      console.error("Error fetching local orders:", err);
     }
+
+    // Merge both sources, avoiding duplicates by order ID
+    const orderMap = new Map();
+
+    // Add Supabase orders first
+    supabaseOrders.forEach((order) => {
+      orderMap.set(order.id, order);
+    });
+
+    // Add local orders (will override if same ID exists)
+    localOrders.forEach((order) => {
+      orderMap.set(order.id, order);
+    });
+
+    // Convert back to array and sort by timestamp (newest first)
+    const globalOrders = Array.from(orderMap.values()).sort(
+      (a, b) => new Date(b.timestamp) - new Date(a.timestamp),
+    );
 
     const income = globalOrders.reduce(
       (sum, order) => sum + (order.total || 0),
@@ -297,9 +321,16 @@ export default function AdminDrawer({ open, onClose }) {
                       >
                         <div className="flex justify-between items-start mb-4">
                           <div>
-                            <h4 className="font-black text-palm uppercase tracking-wider text-sm">
-                              {order.tableName || "Unknown Table"}
-                            </h4>
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-black text-palm uppercase tracking-wider text-sm">
+                                {order.tableName || "Unknown Table"}
+                              </h4>
+                              {order.orderType === "takeout" && (
+                                <span className="text-[9px] px-2 py-0.5 bg-orange-500/20 text-orange-400 rounded-full font-black uppercase tracking-wider">
+                                  🛍️ Takeout
+                                </span>
+                              )}
+                            </div>
                             <p className="text-xs font-bold text-white mb-1">
                               {order.customerName || "Walk-in Customer"}
                             </p>
@@ -345,24 +376,33 @@ export default function AdminDrawer({ open, onClose }) {
           {/* Footer */}
           {!showHistory && !showPinManagement && (
             <div className="pt-8 border-t border-white/10 mt-auto flex flex-col gap-4">
-                <button
-                  onClick={async () => {
-                    if (
-                      confirm("Are you sure you want to clear all sales data? This will delete records from the cloud too!")
-                    ) {
-                      if (supabase) {
-                        const { error } = await supabase.from("completed_orders").delete().neq("id", "0");
-                        if (error) console.error("Error clearing Supabase history:", error);
-                      }
-                      localStorage.removeItem("global_completed_orders");
-                      setStats({ totalOrders: 0, totalIncome: 0 });
-                      setHistory([]);
+              <button
+                onClick={async () => {
+                  if (
+                    confirm(
+                      "Are you sure you want to clear all sales data? This will delete records from the cloud too!",
+                    )
+                  ) {
+                    if (supabase) {
+                      const { error } = await supabase
+                        .from("completed_orders")
+                        .delete()
+                        .neq("id", "0");
+                      if (error)
+                        console.error(
+                          "Error clearing Supabase history:",
+                          error,
+                        );
                     }
-                  }}
-                  className="w-full py-4 text-[10px] font-black uppercase tracking-widest text-ocean-500 hover:text-red-400 transition-colors"
-                >
-                  Clear Sales History
-                </button>
+                    localStorage.removeItem("global_completed_orders");
+                    setStats({ totalOrders: 0, totalIncome: 0 });
+                    setHistory([]);
+                  }
+                }}
+                className="w-full py-4 text-[10px] font-black uppercase tracking-widest text-ocean-500 hover:text-red-400 transition-colors"
+              >
+                Clear Sales History
+              </button>
               <button
                 onClick={() => {
                   localStorage.removeItem("current_user");
