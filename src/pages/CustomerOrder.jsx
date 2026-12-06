@@ -472,8 +472,7 @@ export default function CustomerOrder() {
       return [...prev, { ...item, quantity: 1 }];
     });
 
-    console.log("Setting cartOpen to true");
-    setCartOpen(true);
+    // Don't automatically open cart - let user click My Plate button to view cart
   };
 
   const updateQuantity = (itemId, qty) => {
