@@ -316,6 +316,7 @@ export default function CustomerOrder() {
 
   const handleAddNewItem = async (newItem) => {
     let itemToSave = { ...newItem };
+    const isNewCustomItem = String(newItem.id).startsWith("custom-");
 
     // If we have a supabase connection, try to save it there first
     if (supabase && !isCustomer) {
@@ -329,7 +330,7 @@ export default function CustomerOrder() {
         const { image_file, ...dataToSync } = itemData;
 
         // If it's a new item (has 'custom-' ID), let Supabase generate a UUID
-        if (String(dataToSync.id).startsWith("custom-")) {
+        if (isNewCustomItem) {
           delete dataToSync.id;
         }
 
@@ -369,19 +370,22 @@ export default function CustomerOrder() {
       }
     });
 
-    // Update localStorage - remove old version if exists, then add/update
-    const localCustomItems = JSON.parse(
-      localStorage.getItem("custom_menu_items") || "[]",
-    );
-    // Remove any existing item with the same ID
-    const filteredItems = localCustomItems.filter(
-      (item) => item.id !== itemToSave.id,
-    );
-    // Add the new/updated item
-    localStorage.setItem(
-      "custom_menu_items",
-      JSON.stringify([...filteredItems, itemToSave]),
-    );
+    // Only save to localStorage for NEW custom items (not for edited Supabase items)
+    // This prevents duplicates when refreshing the page
+    if (isNewCustomItem) {
+      const localCustomItems = JSON.parse(
+        localStorage.getItem("custom_menu_items") || "[]",
+      );
+      // Remove any existing item with the same ID
+      const filteredItems = localCustomItems.filter(
+        (item) => item.id !== itemToSave.id,
+      );
+      // Add the new item
+      localStorage.setItem(
+        "custom_menu_items",
+        JSON.stringify([...filteredItems, itemToSave]),
+      );
+    }
   };
 
   const handleDeleteItem = async (itemId) => {
