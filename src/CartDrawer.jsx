@@ -54,11 +54,9 @@ export default function CartDrawer({
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-2">
               <span className="text-2xl" aria-hidden>
-                {orderType === "takeout" ? "�️" : "�🛒"}
+                🛒
               </span>
-              <h2 className="heading-display text-xl text-palm">
-                {orderType === "takeout" ? "Take Out Order" : "Your plate"}
-              </h2>
+              <h2 className="heading-display text-xl text-palm">Your plate</h2>
             </div>
             <button
               type="button"
