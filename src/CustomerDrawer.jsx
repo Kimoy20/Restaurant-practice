@@ -48,13 +48,13 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
         isPinAuthenticated,
       });
 
-      // Takeout orders don't require PIN authentication
+      // Takeout orders don't require PIN authentication and don't exist in Supabase
       const isTakeout = tableId === "takeout";
 
       let supabaseOrders = [];
 
-      // If PIN authenticated or takeout, fetch orders from Supabase
-      if (isPinAuthenticated || isTakeout) {
+      // If PIN authenticated (and not takeout), fetch orders from Supabase
+      if (isPinAuthenticated && !isTakeout) {
         try {
           console.log(
             "CustomerDrawer: Fetching Supabase orders for table:",

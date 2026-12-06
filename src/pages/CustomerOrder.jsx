@@ -91,15 +91,19 @@ export default function CustomerOrder() {
         let tableData = null;
         let tableError = null;
         let menuData = null;
+        const isTakeout = tableId === "takeout";
 
         try {
-          const { data: tData, error: tErr } = await supabase
-            .from("tables")
-            .select("id, slug, name")
-            .eq("slug", tableId)
-            .single();
-          tableData = tData;
-          tableError = tErr;
+          // Skip table fetching for takeout orders (they don't exist in database)
+          if (!isTakeout) {
+            const { data: tData, error: tErr } = await supabase
+              .from("tables")
+              .select("id, slug, name")
+              .eq("slug", tableId)
+              .single();
+            tableData = tData;
+            tableError = tErr;
+          }
 
           const { data: mData } = await supabase
             .from("menu_items")
@@ -111,7 +115,7 @@ export default function CustomerOrder() {
         }
 
         let currentTable = tableData;
-        if (tableError || !tableData) {
+        if (isTakeout || tableError || !tableData) {
           console.warn("Table fetch issue, using fallback:", tableError);
           // Generate deterministic UUID based on table slug for consistency
           const numericId = tableId.split("-")[1] || "1";
@@ -132,9 +136,9 @@ export default function CustomerOrder() {
         );
         setSessionOrders(tableSessionOrders);
 
-        // Only query active orders if we have a table ID
+        // Only query active orders if we have a table ID and it's not takeout
         let activeOrderData = null;
-        if (supabase && currentTable?.id) {
+        if (supabase && currentTable?.id && !isTakeout) {
           try {
             const { data } = await supabase
               .from("orders")
@@ -469,8 +473,9 @@ export default function CustomerOrder() {
       return;
     }
 
-    // Check if we're using a fallback table (not from database)
-    const isFallbackTable = table.id.startsWith("00000000-0000-4000-8000-");
+    // Check if we're using a fallback table (not from database) or takeout
+    const isFallbackTable =
+      table.id.startsWith("00000000-0000-4000-8000-") || tableId === "takeout";
 
     if (isFallbackTable) {
       // For fallback tables, save only to localStorage
@@ -682,8 +687,11 @@ export default function CustomerOrder() {
   const finalizeCheckout = async () => {
     // Record this order globally for sales tracking
     if (submittedOrder) {
-      // 1. Save to Supabase for cloud sync
-      if (supabase) {
+      // Skip Supabase for takeout orders (they don't exist in database)
+      const isTakeout = tableId === "takeout";
+
+      // 1. Save to Supabase for cloud sync (skip for takeout)
+      if (supabase && !isTakeout) {
         try {
           const { error } = await supabase.from("completed_orders").insert([
             {
@@ -713,7 +721,7 @@ export default function CustomerOrder() {
         }
       }
 
-      // 2. Fallback/Local backup
+      // 2. Fallback/Local backup (always save to localStorage)
       const globalOrders = JSON.parse(
         localStorage.getItem("global_completed_orders") || "[]",
       );

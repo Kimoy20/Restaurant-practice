@@ -194,10 +194,22 @@ export default function TableLanding() {
 
           setActiveTableOrders({});
         } else if (tableData && tableData.length > 0) {
-          if (tableData.length < 6) {
-            const extraTables = mockTables.slice(tableData.length);
+          // Always include takeout table at the beginning
+          const takeoutTable = {
+            id: "takeout",
+            slug: "takeout",
+            name: "Take Out",
+          };
+          const hasTakeout = tableData.some(
+            (t) => t.id === "takeout" || t.slug === "takeout",
+          );
 
-            setTables([...tableData, ...extraTables]);
+          if (!hasTakeout) {
+            // Add takeout table and filter out any existing takeout entries
+            const filteredData = tableData.filter(
+              (t) => t.id !== "takeout" && t.slug !== "takeout",
+            );
+            setTables([takeoutTable, ...filteredData]);
           } else {
             setTables(tableData);
           }
