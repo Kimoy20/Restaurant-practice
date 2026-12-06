@@ -1108,76 +1108,77 @@ export default function CustomerOrder() {
         tableId={tableId}
       />
 
-      {(showQuickScroll || categories.length > 1 || !isCustomer) && (
-        <div className="fixed right-2 sm:right-4 bottom-4 sm:bottom-6 z-40 flex flex-col gap-2 items-end">
-          {/* Add Menu Item Button - only for Owners */}
-          {!isCustomer && (
-            <button
-              type="button"
-              onClick={() => menuGridRef.current?.()}
-              className="h-10 sm:h-12 px-3 sm:px-4 rounded-2xl bg-emerald-500 text-white shadow-lg font-black hover:bg-emerald-600 transition-all active:scale-95 text-xs sm:text-sm flex items-center gap-2"
-              title="Add Menu Item"
-            >
-              <span className="text-base sm:text-lg">+Add</span>
-              <span className="hidden sm:inline">Add Item</span>
-            </button>
-          )}
-          {categories.length > 1 && (
-            <div className="relative">
+      {(showQuickScroll || categories.length > 1 || !isCustomer) &&
+        !cartOpen && (
+          <div className="fixed right-2 sm:right-4 bottom-4 sm:bottom-6 z-40 flex flex-col gap-2 items-end">
+            {/* Add Menu Item Button - only for Owners */}
+            {!isCustomer && (
               <button
                 type="button"
-                onClick={() => setIsCategoryOpen((v) => !v)}
-                className="h-10 sm:h-12 px-3 sm:px-4 rounded-2xl bg-white/85 backdrop-blur-xl border border-ocean-100/60 shadow-island-sm text-ocean-900 font-black hover:bg-white transition-all active:scale-95 text-xs sm:text-sm"
-                aria-label="Open categories"
-                aria-expanded={isCategoryOpen}
-                title="Categories"
+                onClick={() => menuGridRef.current?.()}
+                className="h-10 sm:h-12 px-3 sm:px-4 rounded-2xl bg-emerald-500 text-white shadow-lg font-black hover:bg-emerald-600 transition-all active:scale-95 text-xs sm:text-sm flex items-center gap-2"
+                title="Add Menu Item"
               >
-                Categories
+                <span className="text-base sm:text-lg">+Add</span>
+                <span className="hidden sm:inline">Add Item</span>
               </button>
+            )}
+            {categories.length > 1 && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsCategoryOpen((v) => !v)}
+                  className="h-10 sm:h-12 px-3 sm:px-4 rounded-2xl bg-white/85 backdrop-blur-xl border border-ocean-100/60 shadow-island-sm text-ocean-900 font-black hover:bg-white transition-all active:scale-95 text-xs sm:text-sm"
+                  aria-label="Open categories"
+                  aria-expanded={isCategoryOpen}
+                  title="Categories"
+                >
+                  Categories
+                </button>
 
-              {isCategoryOpen && (
-                <div className="absolute right-0 bottom-14 w-40 sm:w-48 bg-white/95 backdrop-blur-xl border border-ocean-100/60 rounded-2xl shadow-xl overflow-hidden">
-                  {categories.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => scrollToCategory(cat)}
-                      className="w-full text-left px-3 sm:px-4 py-2 sm:py-3 text-xs font-black uppercase tracking-widest text-ocean-800 hover:bg-ocean-50 transition-colors"
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+                {isCategoryOpen && (
+                  <div className="absolute right-0 bottom-14 w-40 sm:w-48 bg-white/95 backdrop-blur-xl border border-ocean-100/60 rounded-2xl shadow-xl overflow-hidden">
+                    {categories.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => scrollToCategory(cat)}
+                        className="w-full text-left px-3 sm:px-4 py-2 sm:py-3 text-xs font-black uppercase tracking-widest text-ocean-800 hover:bg-ocean-50 transition-colors"
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
-          {showQuickScroll && (
-            <>
-              <button
-                type="button"
-                onClick={scrollToTop}
-                className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white/85 backdrop-blur-xl border border-ocean-100/60 shadow-island-sm text-ocean-900 font-black hover:bg-white transition-all active:scale-95"
-                aria-label="Scroll to top"
-                title="Top"
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                onClick={scrollToBottom}
-                className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white/85 backdrop-blur-xl border border-ocean-100/60 shadow-island-sm text-ocean-900 font-black hover:bg-white transition-all active:scale-95"
-                aria-label="Scroll to bottom"
-                title="Bottom"
-              >
-                ↓
-              </button>
-            </>
-          )}
-        </div>
-      )}
+            {showQuickScroll && (
+              <>
+                <button
+                  type="button"
+                  onClick={scrollToTop}
+                  className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white/85 backdrop-blur-xl border border-ocean-100/60 shadow-island-sm text-ocean-900 font-black hover:bg-white transition-all active:scale-95"
+                  aria-label="Scroll to top"
+                  title="Top"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={scrollToBottom}
+                  className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white/85 backdrop-blur-xl border border-ocean-100/60 shadow-island-sm text-ocean-900 font-black hover:bg-white transition-all active:scale-95"
+                  aria-label="Scroll to bottom"
+                  title="Bottom"
+                >
+                  ↓
+                </button>
+              </>
+            )}
+          </div>
+        )}
 
-      {isCategoryOpen && !isCustomer && (
+      {isCategoryOpen && !isCustomer && !cartOpen && (
         <button
           type="button"
           className="fixed inset-0 z-30 cursor-default"
