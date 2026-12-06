@@ -355,13 +355,32 @@ export default function CustomerOrder() {
       }
     }
 
-    setMenuItems((prev) => [...prev, itemToSave]);
+    // Check if item already exists (by ID) - if so, update it; otherwise add new
+    setMenuItems((prev) => {
+      const existingIndex = prev.findIndex((item) => item.id === itemToSave.id);
+      if (existingIndex >= 0) {
+        // Update existing item
+        const updated = [...prev];
+        updated[existingIndex] = itemToSave;
+        return updated;
+      } else {
+        // Add new item
+        return [...prev, itemToSave];
+      }
+    });
+
+    // Update localStorage - remove old version if exists, then add/update
     const localCustomItems = JSON.parse(
       localStorage.getItem("custom_menu_items") || "[]",
     );
+    // Remove any existing item with the same ID
+    const filteredItems = localCustomItems.filter(
+      (item) => item.id !== itemToSave.id,
+    );
+    // Add the new/updated item
     localStorage.setItem(
       "custom_menu_items",
-      JSON.stringify([...localCustomItems, itemToSave]),
+      JSON.stringify([...filteredItems, itemToSave]),
     );
   };
 
