@@ -367,7 +367,10 @@ export default function CustomerOrder() {
             // First, check if the bucket exists
             const { data: buckets, error: bucketError } =
               await supabase.storage.listBuckets();
+            console.log("Available buckets:", buckets);
+            console.log("Bucket error:", bucketError);
             const bucketExists = buckets?.some((b) => b.name === "menu-images");
+            console.log("Bucket exists check:", bucketExists);
 
             if (!bucketExists) {
               console.error(
@@ -379,6 +382,14 @@ export default function CustomerOrder() {
               // Continue without image
             } else {
               // Upload to Supabase Storage
+              console.log(
+                "Attempting to upload file:",
+                file.name,
+                file.size,
+                "bytes",
+              );
+              console.log("File path:", filePath);
+
               const { data: uploadData, error: uploadError } =
                 await supabase.storage
                   .from("menu-images")
@@ -386,6 +397,8 @@ export default function CustomerOrder() {
                     cacheControl: "3600",
                     upsert: false,
                   });
+
+              console.log("Upload result:", { uploadData, uploadError });
 
               if (uploadError) {
                 console.error(
@@ -401,12 +414,16 @@ export default function CustomerOrder() {
                   .from("menu-images")
                   .getPublicUrl(filePath);
 
+                console.log("Public URL data:", urlData);
+
                 if (urlData?.publicUrl) {
                   itemData.image_url = urlData.publicUrl;
                   console.log(
                     "Image uploaded successfully:",
                     urlData.publicUrl,
                   );
+                } else {
+                  console.error("No public URL returned");
                 }
               }
             }
