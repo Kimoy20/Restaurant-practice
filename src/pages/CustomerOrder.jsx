@@ -326,6 +326,44 @@ export default function CustomerOrder() {
         // Prepare data for Supabase
         const itemData = { ...newItem };
 
+        // Handle image upload to Supabase Storage if there's a new image file
+        if (itemData.image_file) {
+          try {
+            const file = itemData.image_file;
+            const fileExt = file.name.split(".").pop();
+            const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+            const filePath = `menu-items/${fileName}`;
+
+            // Upload to Supabase Storage
+            const { data: uploadData, error: uploadError } =
+              await supabase.storage
+                .from("menu-images")
+                .upload(filePath, file, {
+                  cacheControl: "3600",
+                  upsert: false,
+                });
+
+            if (uploadError) {
+              console.error(
+                "Error uploading image to Supabase Storage:",
+                uploadError,
+              );
+            } else {
+              // Get public URL
+              const { data: urlData } = supabase.storage
+                .from("menu-images")
+                .getPublicUrl(filePath);
+
+              if (urlData?.publicUrl) {
+                itemData.image_url = urlData.publicUrl;
+                console.log("Image uploaded successfully:", urlData.publicUrl);
+              }
+            }
+          } catch (uploadErr) {
+            console.error("Error uploading image:", uploadErr);
+          }
+        }
+
         // Remove 'image_file' as it doesn't exist in the database schema
         const { image_file, ...dataToSync } = itemData;
 

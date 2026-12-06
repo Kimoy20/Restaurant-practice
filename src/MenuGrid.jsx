@@ -122,22 +122,12 @@ export default function MenuGrid({
       id: "custom-" + Date.now().toString(),
 
       price: Number(newItem.price),
+      image_file: newItem.image_file, // Pass file for Supabase Storage upload
     };
 
-    // Handle image file if selected
-    if (newItem.image_file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        submittedItem.image_url = reader.result;
-        if (onAddNewItem) {
-          onAddNewItem(submittedItem);
-        }
-      };
-      reader.readAsDataURL(newItem.image_file);
-    } else {
-      if (onAddNewItem) {
-        onAddNewItem(submittedItem);
-      }
+    // Pass item directly to parent (parent will handle image upload)
+    if (onAddNewItem) {
+      onAddNewItem(submittedItem);
     }
 
     setIsAdding(false);
@@ -262,22 +252,13 @@ export default function MenuGrid({
       price: Number(editItem.price),
       image_url: editItem.image_url,
       category: editItem.category,
+      image_file: editItem.image_file, // Pass file for Supabase Storage upload
     };
 
-    // Handle image file if selected
-    if (editItem.image_file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        updatedItem.image_url = reader.result;
-        if (onAddNewItem) {
-          onAddNewItem(updatedItem); // Use same callback for updates
-        }
-      };
-      reader.readAsDataURL(editItem.image_file);
-    } else {
-      if (onAddNewItem) {
-        onAddNewItem(updatedItem); // Use same callback for updates
-      }
+    // If image file is selected, pass it directly (parent will handle upload)
+    // Otherwise use existing image_url
+    if (onAddNewItem) {
+      onAddNewItem(updatedItem);
     }
 
     setEditingItem(null);
