@@ -538,7 +538,7 @@ export default function CustomerOrder() {
       table.id.startsWith("00000000-0000-4000-8000-") || tableId === "takeout";
 
     if (isFallbackTable) {
-      // For fallback tables, save only to localStorage
+      // For fallback tables (including takeout), save to both localStorage AND Supabase
       const orderId = crypto.randomUUID();
       const total = cart.reduce(
         (sum, i) => sum + Number(i.price) * i.quantity,
@@ -556,7 +556,7 @@ export default function CustomerOrder() {
         orderType: tableId === "takeout" ? "takeout" : "dine_in",
       };
 
-      // Save to localStorage only
+      // Save to localStorage first (always works)
       const myOrders = JSON.parse(
         localStorage.getItem("my_active_orders") || "[]",
       );
@@ -572,7 +572,52 @@ export default function CustomerOrder() {
       setShowOrderSuccess(true);
       setTimeout(() => setShowOrderSuccess(false), 3000);
 
-      alert("Order saved locally (offline mode)");
+      // Also try to save to Supabase for cross-device sync (takeout only)
+      if (tableId === "takeout" && supabase) {
+        try {
+          // Use a special UUID for takeout orders that won't conflict
+          const takeoutTableId = "00000000-0000-4000-8000-000000000001";
+
+          const orderPayload = {
+            id: orderId,
+            table_id: takeoutTableId,
+            status: "pending",
+            customer_name: customerName.trim() || "Take Out Customer",
+            order_type: "takeout",
+          };
+
+          const { data: orderData, error: orderError } = await supabase
+            .from("orders")
+            .insert([orderPayload])
+            .select()
+            .single();
+
+          if (orderError) {
+            console.error("Takeout order Supabase error:", orderError);
+            // Don't alert - localStorage save already succeeded
+          } else {
+            console.log("Takeout order saved to Supabase ✅", orderData);
+
+            // Save order items if possible
+            const itemsToInsert = cart
+              .filter((item) => !String(item.id).includes("custom-"))
+              .map((item) => ({
+                order_id: orderData.id,
+                menu_item_id: item.id,
+                quantity: item.quantity,
+                notes: "",
+              }));
+
+            if (itemsToInsert.length > 0) {
+              await supabase.from("order_items").insert(itemsToInsert);
+            }
+          }
+        } catch (err) {
+          console.error("Takeout Supabase sync error:", err);
+          // Don't alert - localStorage save already succeeded
+        }
+      }
+
       return;
     }
 
@@ -747,16 +792,20 @@ export default function CustomerOrder() {
   const finalizeCheckout = async () => {
     // Record this order globally for sales tracking
     if (submittedOrder) {
-      // Skip Supabase for takeout orders (they don't exist in database)
       const isTakeout = tableId === "takeout";
 
-      // 1. Save to Supabase for cloud sync (skip for takeout)
-      if (supabase && !isTakeout) {
+      // 1. Save to Supabase for cloud sync (including takeout orders)
+      if (supabase) {
         try {
+          // Use special UUID for takeout orders
+          const tableIdForDb = isTakeout
+            ? "00000000-0000-4000-8000-000000000001"
+            : submittedOrder.tableId;
+
           const { error } = await supabase.from("completed_orders").insert([
             {
               id: submittedOrder.id,
-              table_id: submittedOrder.tableId,
+              table_id: tableIdForDb,
               table_name: submittedOrder.tableName,
               customer_name: submittedOrder.customerName,
               total: submittedOrder.total,
@@ -771,11 +820,13 @@ export default function CustomerOrder() {
           else console.log("Completed order synced to cloud ✅");
 
           // Also update any active orders for this table in Supabase to 'completed'
-          await supabase
-            .from("orders")
-            .update({ status: "completed" })
-            .eq("table_id", table.id)
-            .in("status", ["pending", "preparing", "ready"]);
+          if (!isTakeout) {
+            await supabase
+              .from("orders")
+              .update({ status: "completed" })
+              .eq("table_id", table.id)
+              .in("status", ["pending", "preparing", "ready"]);
+          }
         } catch (err) {
           console.error("Unexpected error syncing checkout:", err);
         }
