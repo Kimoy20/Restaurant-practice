@@ -9,6 +9,14 @@ export default function AdminDrawer({ open, onClose }) {
   const [showPinManagement, setShowPinManagement] = useState(false);
   const [pins, setPins] = useState({});
   const [pinInputs, setPinInputs] = useState({});
+  const [expenses, setExpenses] = useState([]);
+  const [showExpenseForm, setShowExpenseForm] = useState(false);
+  const [newExpense, setNewExpense] = useState({
+    description: "",
+    amount: "",
+    category: "supplies",
+  });
+  const [timeFilter, setTimeFilter] = useState("month"); // day, week, month
 
   useEffect(() => {
     let orderSubscription = null;
@@ -16,6 +24,7 @@ export default function AdminDrawer({ open, onClose }) {
     if (open) {
       loadSalesData();
       loadPins();
+      loadExpenses();
 
       // Subscribe to new completed orders for real-time dashboard updates
       if (supabase) {
@@ -116,6 +125,97 @@ export default function AdminDrawer({ open, onClose }) {
     setPinInputs(fetchedPins);
   };
 
+  // Load expenses from localStorage
+  const loadExpenses = () => {
+    try {
+      const savedExpenses = JSON.parse(
+        localStorage.getItem("business_expenses") || "[]",
+      );
+      setExpenses(savedExpenses);
+    } catch (err) {
+      console.error("Error loading expenses:", err);
+      setExpenses([]);
+    }
+  };
+
+  // Save expenses to localStorage
+  const saveExpenses = (newExpenses) => {
+    try {
+      localStorage.setItem("business_expenses", JSON.stringify(newExpenses));
+      setExpenses(newExpenses);
+    } catch (err) {
+      console.error("Error saving expenses:", err);
+    }
+  };
+
+  // Add new expense
+  const addExpense = () => {
+    if (!newExpense.description || !newExpense.amount) return;
+
+    const expense = {
+      id: Date.now().toString(),
+      description: newExpense.description,
+      amount: parseFloat(newExpense.amount),
+      category: newExpense.category,
+      timestamp: new Date().toISOString(),
+    };
+
+    const updatedExpenses = [...expenses, expense];
+    saveExpenses(updatedExpenses);
+    setNewExpense({ description: "", amount: "", category: "supplies" });
+    setShowExpenseForm(false);
+  };
+
+  // Delete expense
+  const deleteExpense = (expenseId) => {
+    const updatedExpenses = expenses.filter((e) => e.id !== expenseId);
+    saveExpenses(updatedExpenses);
+  };
+
+  // Calculate income and expenses for different time periods
+  const getTimeFilteredData = () => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const monthAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    let filteredOrders = history;
+    let filteredExpenses = expenses;
+
+    if (timeFilter === "day") {
+      filteredOrders = history.filter((o) => new Date(o.timestamp) >= today);
+      filteredExpenses = expenses.filter((e) => new Date(e.timestamp) >= today);
+    } else if (timeFilter === "week") {
+      filteredOrders = history.filter((o) => new Date(o.timestamp) >= weekAgo);
+      filteredExpenses = expenses.filter(
+        (e) => new Date(e.timestamp) >= weekAgo,
+      );
+    } else if (timeFilter === "month") {
+      filteredOrders = history.filter((o) => new Date(o.timestamp) >= monthAgo);
+      filteredExpenses = expenses.filter(
+        (e) => new Date(e.timestamp) >= monthAgo,
+      );
+    }
+
+    const income = filteredOrders.reduce(
+      (sum, order) => sum + (order.total || 0),
+      0,
+    );
+    const totalExpenses = filteredExpenses.reduce(
+      (sum, expense) => sum + (expense.amount || 0),
+      0,
+    );
+    const netIncome = income - totalExpenses;
+
+    return {
+      income,
+      expenses: totalExpenses,
+      netIncome,
+      orderCount: filteredOrders.length,
+      expenseCount: filteredExpenses.length,
+    };
+  };
+
   const handlePinChange = (tableId, value) => {
     setPinInputs((prev) => ({ ...prev, [tableId]: value }));
   };
@@ -173,6 +273,206 @@ export default function AdminDrawer({ open, onClose }) {
             {!showHistory && !showPinManagement ? (
               /* Summary View */
               <div className="space-y-6 animate-fade-in-up">
+                {/* Time Filter */}
+                <div className="flex gap-2 mb-4">
+                  <button
+                    onClick={() => setTimeFilter("day")}
+                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                      timeFilter === "day"
+                        ? "bg-palm text-white"
+                        : "bg-white/5 text-ocean-400 hover:bg-white/10"
+                    }`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    onClick={() => setTimeFilter("week")}
+                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                      timeFilter === "week"
+                        ? "bg-palm text-white"
+                        : "bg-white/5 text-ocean-400 hover:bg-white/10"
+                    }`}
+                  >
+                    Week
+                  </button>
+                  <button
+                    onClick={() => setTimeFilter("month")}
+                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                      timeFilter === "month"
+                        ? "bg-palm text-white"
+                        : "bg-white/5 text-ocean-400 hover:bg-white/10"
+                    }`}
+                  >
+                    Month
+                  </button>
+                </div>
+
+                {/* Income/Expense Summary */}
+                {(() => {
+                  const data = getTimeFilteredData();
+                  return (
+                    <>
+                      <div className="bg-gradient-to-br from-palm/20 to-transparent rounded-[2rem] p-6 border border-palm/20">
+                        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-palm/80 mb-2">
+                          Income ({timeFilter})
+                        </p>
+                        <h3 className="text-4xl font-black text-white">
+                          ₱{data.income.toFixed(0)}
+                        </h3>
+                        <p className="text-xs text-ocean-400 mt-1">
+                          {data.orderCount} orders
+                        </p>
+                      </div>
+
+                      <div className="bg-gradient-to-br from-red-500/20 to-transparent rounded-[2rem] p-6 border border-red-500/20">
+                        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-red-400/80 mb-2">
+                          Expenses ({timeFilter})
+                        </p>
+                        <h3 className="text-4xl font-black text-white">
+                          ₱{data.expenses.toFixed(0)}
+                        </h3>
+                        <p className="text-xs text-ocean-400 mt-1">
+                          {data.expenseCount} expenses
+                        </p>
+                      </div>
+
+                      <div
+                        className={`rounded-[2rem] p-6 border ${
+                          data.netIncome >= 0
+                            ? "bg-gradient-to-br from-emerald-500/20 to-transparent border-emerald-500/20"
+                            : "bg-gradient-to-br from-red-500/20 to-transparent border-red-500/20"
+                        }`}
+                      >
+                        <p
+                          className={`text-[10px] font-black uppercase tracking-[0.3em] mb-2 ${
+                            data.netIncome >= 0
+                              ? "text-emerald-400/80"
+                              : "text-red-400/80"
+                          }`}
+                        >
+                          Net Income ({timeFilter})
+                        </p>
+                        <h3
+                          className={`text-4xl font-black ${
+                            data.netIncome >= 0
+                              ? "text-emerald-400"
+                              : "text-red-400"
+                          }`}
+                        >
+                          ₱{data.netIncome.toFixed(0)}
+                        </h3>
+                      </div>
+                    </>
+                  );
+                })()}
+
+                {/* Expense Management */}
+                <div className="bg-white/5 rounded-[2rem] p-6 border border-white/10">
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-lg font-black text-white">Expenses</h3>
+                    <button
+                      onClick={() => setShowExpenseForm(!showExpenseForm)}
+                      className="px-4 py-2 bg-palm text-white rounded-xl text-xs font-black hover:bg-palm/80 transition-all"
+                    >
+                      {showExpenseForm ? "Cancel" : "+ Add"}
+                    </button>
+                  </div>
+
+                  {showExpenseForm && (
+                    <div className="mb-4 space-y-3">
+                      <input
+                        type="text"
+                        placeholder="Description"
+                        value={newExpense.description}
+                        onChange={(e) =>
+                          setNewExpense({
+                            ...newExpense,
+                            description: e.target.value,
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm focus:outline-none focus:border-palm"
+                      />
+                      <div className="flex gap-2">
+                        <input
+                          type="number"
+                          placeholder="Amount (₱)"
+                          value={newExpense.amount}
+                          onChange={(e) =>
+                            setNewExpense({
+                              ...newExpense,
+                              amount: e.target.value,
+                            })
+                          }
+                          className="flex-1 px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm focus:outline-none focus:border-palm"
+                        />
+                        <select
+                          value={newExpense.category}
+                          onChange={(e) =>
+                            setNewExpense({
+                              ...newExpense,
+                              category: e.target.value,
+                            })
+                          }
+                          className="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm focus:outline-none focus:border-palm"
+                        >
+                          <option value="supplies">Supplies</option>
+                          <option value="utilities">Utilities</option>
+                          <option value="rent">Rent</option>
+                          <option value="salaries">Salaries</option>
+                          <option value="other">Other</option>
+                        </select>
+                      </div>
+                      <button
+                        onClick={addExpense}
+                        className="w-full py-2 bg-palm text-white rounded-xl text-sm font-black hover:bg-palm/80 transition-all"
+                      >
+                        Save Expense
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="space-y-2 max-h-60 overflow-y-auto">
+                    {expenses.length === 0 ? (
+                      <p className="text-center text-ocean-400 text-sm py-4">
+                        No expenses yet
+                      </p>
+                    ) : (
+                      expenses
+                        .slice()
+                        .reverse()
+                        .map((expense) => (
+                          <div
+                            key={expense.id}
+                            className="flex justify-between items-center p-3 bg-white/5 rounded-xl"
+                          >
+                            <div className="flex-1">
+                              <p className="text-sm font-bold text-white">
+                                {expense.description}
+                              </p>
+                              <p className="text-xs text-ocean-400">
+                                {expense.category} •{" "}
+                                {new Date(
+                                  expense.timestamp,
+                                ).toLocaleDateString()}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-black text-red-400">
+                                -₱{expense.amount.toFixed(0)}
+                              </span>
+                              <button
+                                onClick={() => deleteExpense(expense.id)}
+                                className="text-red-400 hover:text-red-300 text-xs"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                    )}
+                  </div>
+                </div>
+
                 <button
                   onClick={() => setShowPinManagement(true)}
                   className="w-full text-left bg-white/5 rounded-[2rem] p-8 border border-white/10 relative overflow-hidden group hover:bg-white/10 transition-all"
@@ -214,18 +514,6 @@ export default function AdminDrawer({ open, onClose }) {
                     </span>
                   </div>
                 </button>
-
-                <div className="bg-gradient-to-br from-palm/20 to-transparent rounded-[2rem] p-8 border border-palm/20 relative overflow-hidden">
-                  <div className="absolute top-0 right-0 p-4 opacity-20 text-4xl">
-                    💰
-                  </div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.3em] text-palm/80 mb-2">
-                    Total Income
-                  </p>
-                  <h3 className="text-5xl font-black text-white">
-                    ₱{stats.totalIncome.toFixed(0)}
-                  </h3>
-                </div>
               </div>
             ) : showPinManagement ? (
               /* PIN Management View */
