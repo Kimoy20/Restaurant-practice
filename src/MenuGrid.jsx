@@ -634,9 +634,16 @@ export default function MenuGrid({
                   <div className="relative w-full h-40 sm:h-48 lg:h-52 overflow-hidden bg-gradient-to-br from-ocean-50 via-white to-sand-50">
                     {item.image_url || FALLBACK_IMAGES[item.name] ? (
                       <img
-                        src={item.image_url || FALLBACK_IMAGES[item.name]}
+                        src={`${item.image_url || FALLBACK_IMAGES[item.name]}?t=${Date.now()}`}
                         alt={item.name}
                         className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-110"
+                        onError={(e) => {
+                          console.error(
+                            "Image failed to load:",
+                            item.image_url,
+                          );
+                          e.target.style.display = "none";
+                        }}
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-6xl sm:text-7xl transition-transform duration-700 group-hover:scale-110 group-hover:rotate-6">
