@@ -5,18 +5,22 @@ export default function CartDrawer({
   sessionOrders = [],
   onUpdateQty,
   onSubmit,
+  orderType = "dine_in",
 }) {
-  const currentTotal = cart.reduce((sum, i) => sum + Number(i.price) * i.quantity, 0);
+  const currentTotal = cart.reduce(
+    (sum, i) => sum + Number(i.price) * i.quantity,
+    0,
+  );
 
   // Aggregate items from all session orders
   const sessionItemMap = new Map();
-  sessionOrders.forEach(order => {
+  sessionOrders.forEach((order) => {
     if (order && order.items) {
-      order.items.forEach(item => {
+      order.items.forEach((item) => {
         if (item && item.id) {
           if (sessionItemMap.has(item.id)) {
             const existing = sessionItemMap.get(item.id);
-            existing.quantity += (item.quantity || 1);
+            existing.quantity += item.quantity || 1;
           } else {
             sessionItemMap.set(item.id, { ...item });
           }
@@ -25,7 +29,10 @@ export default function CartDrawer({
     }
   });
   const sessionItems = Array.from(sessionItemMap.values());
-  const sessionTotal = sessionItems.reduce((sum, i) => sum + Number(i.price) * i.quantity, 0);
+  const sessionTotal = sessionItems.reduce(
+    (sum, i) => sum + Number(i.price) * i.quantity,
+    0,
+  );
 
   return (
     <>
@@ -47,9 +54,11 @@ export default function CartDrawer({
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-2">
               <span className="text-2xl" aria-hidden>
-                🛒
+                {orderType === "takeout" ? "�️" : "�🛒"}
               </span>
-              <h2 className="heading-display text-xl text-palm">Your plate</h2>
+              <h2 className="heading-display text-xl text-palm">
+                {orderType === "takeout" ? "Take Out Order" : "Your plate"}
+              </h2>
             </div>
             <button
               type="button"
@@ -71,7 +80,9 @@ export default function CartDrawer({
             </h3>
             {cart.length === 0 ? (
               <div className="text-center py-8 rounded-2xl bg-ocean-50/50 border border-dashed border-ocean-200">
-                <p className="text-sand-500 text-xs font-medium">Your plate is currently empty.</p>
+                <p className="text-sand-500 text-xs font-medium">
+                  Your plate is currently empty.
+                </p>
               </div>
             ) : (
               <ul className="space-y-3">
@@ -131,7 +142,8 @@ export default function CartDrawer({
                         {item.name}
                       </p>
                       <p className="text-[10px] text-sand-500">
-                        {item.quantity} {item.quantity > 1 ? 'orders' : 'order'} — ₱{(item.price * item.quantity).toFixed(0)}
+                        {item.quantity} {item.quantity > 1 ? "orders" : "order"}{" "}
+                        — ₱{(item.price * item.quantity).toFixed(0)}
                       </p>
                     </div>
                     <div className="shrink-0 flex items-center gap-1 text-[10px] font-black text-ocean-300 uppercase tracking-tighter">
@@ -142,8 +154,12 @@ export default function CartDrawer({
                 ))}
               </ul>
               <div className="mt-4 flex justify-between items-center px-1">
-                <span className="text-[10px] font-black text-ocean-400 uppercase tracking-widest">Ordered Total</span>
-                <span className="text-xs font-black text-ocean-600">₱{sessionTotal.toFixed(0)}</span>
+                <span className="text-[10px] font-black text-ocean-400 uppercase tracking-widest">
+                  Ordered Total
+                </span>
+                <span className="text-xs font-black text-ocean-600">
+                  ₱{sessionTotal.toFixed(0)}
+                </span>
               </div>
             </div>
           )}
@@ -153,14 +169,18 @@ export default function CartDrawer({
         <div className="p-5 border-t border-ocean-100/80 bg-gradient-to-r from-ocean-50/90 to-white">
           <div className="flex justify-between items-center font-semibold text-ocean-900 mb-4 px-1">
             <div className="flex flex-col">
-              <span className="text-[10px] font-black uppercase tracking-widest text-ocean-400">Add to Bill</span>
+              <span className="text-[10px] font-black uppercase tracking-widest text-ocean-400">
+                Add to Bill
+              </span>
               <span className="text-2xl font-black text-palm leading-none mt-1">
                 ₱{currentTotal.toFixed(0)}
               </span>
             </div>
             {sessionItems.length > 0 && (
               <div className="flex flex-col items-end">
-                <span className="text-[10px] font-black uppercase tracking-widest text-ocean-400">Total Run</span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-ocean-400">
+                  Total Run
+                </span>
                 <span className="text-sm font-black text-ocean-950 mt-1">
                   ₱{(currentTotal + sessionTotal).toFixed(0)}
                 </span>

@@ -13,43 +13,54 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
 
   const loadOrders = async () => {
     setLoading(true);
-    
+
     try {
       console.log("CustomerDrawer: Loading orders for tableId:", tableId);
-      
+
       // Get local orders first
-      const localOrders = JSON.parse(localStorage.getItem('my_active_orders') || '[]');
+      const localOrders = JSON.parse(
+        localStorage.getItem("my_active_orders") || "[]",
+      );
       const filteredLocal = tableId
-        ? localOrders.filter(o => o.tableId === tableId)
+        ? localOrders.filter((o) => o.tableId === tableId)
         : localOrders;
 
       console.log("CustomerDrawer: Local orders found:", filteredLocal.length);
 
       // Check if user is PIN authenticated for this table
-      const pinAuth = JSON.parse(localStorage.getItem("pin_authenticated_tables") || "{}");
+      const pinAuth = JSON.parse(
+        localStorage.getItem("pin_authenticated_tables") || "{}",
+      );
       console.log("CustomerDrawer: PIN auth data:", pinAuth);
-      
+
       // Try multiple table ID formats for PIN auth check
-      const tableNumericId = tableId?.replace('table-', '');
+      const tableNumericId = tableId?.replace("table-", "");
       const tableSlugId = tableId;
-      
-      const isPinAuthenticated = pinAuth[tableNumericId]?.authenticated || 
-                               pinAuth[tableSlugId]?.authenticated || 
-                               false;
-      
+
+      const isPinAuthenticated =
+        pinAuth[tableNumericId]?.authenticated ||
+        pinAuth[tableSlugId]?.authenticated ||
+        false;
+
       console.log("CustomerDrawer: PIN auth check:", {
         tableNumericId,
         tableSlugId,
-        isPinAuthenticated
+        isPinAuthenticated,
       });
 
+      // Takeout orders don't require PIN authentication
+      const isTakeout = tableId === "takeout";
+
       let supabaseOrders = [];
-      
-      // If PIN authenticated, fetch orders from Supabase
-      if (isPinAuthenticated) {
+
+      // If PIN authenticated or takeout, fetch orders from Supabase
+      if (isPinAuthenticated || isTakeout) {
         try {
-          console.log("CustomerDrawer: Fetching Supabase orders for table:", tableNumericId);
-          
+          console.log(
+            "CustomerDrawer: Fetching Supabase orders for table:",
+            tableNumericId,
+          );
+
           const { data: orderData, error: orderError } = await supabase
             .from("orders")
             .select("id, created_at, customer_name")
@@ -57,7 +68,10 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
             .in("status", ["pending", "preparing", "ready"])
             .order("created_at", { ascending: false });
 
-          console.log("CustomerDrawer: Supabase orders result:", { data: orderData, error: orderError });
+          console.log("CustomerDrawer: Supabase orders result:", {
+            data: orderData,
+            error: orderError,
+          });
 
           if (orderError) {
             console.error("CustomerDrawer: Supabase order error:", orderError);
@@ -67,27 +81,35 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
             // Fetch order items for each order
             const { data: orderItemsData, error: itemsError } = await supabase
               .from("order_items")
-              .select("order_id, quantity, notes, menu_items(id, name, price, category)")
-              .in("order_id", orderData.map(o => o.id));
+              .select(
+                "order_id, quantity, notes, menu_items(id, name, price, category)",
+              )
+              .in(
+                "order_id",
+                orderData.map((o) => o.id),
+              );
 
-            console.log("CustomerDrawer: Order items result:", { data: orderItemsData, error: itemsError });
+            console.log("CustomerDrawer: Order items result:", {
+              data: orderItemsData,
+              error: itemsError,
+            });
 
             if (itemsError) {
               console.error("CustomerDrawer: Order items error:", itemsError);
             }
 
             // Combine orders with their items
-            supabaseOrders = orderData.map(order => {
+            supabaseOrders = orderData.map((order) => {
               const items = orderItemsData
                 ? orderItemsData
-                    .filter(item => item.order_id === order.id)
-                    .map(item => ({
+                    .filter((item) => item.order_id === order.id)
+                    .map((item) => ({
                       id: item.menu_items.id,
                       name: item.menu_items.name,
                       price: item.menu_items.price,
                       category: item.menu_items.category,
                       quantity: item.quantity,
-                      notes: item.notes
+                      notes: item.notes,
                     }))
                 : [];
 
@@ -102,7 +124,9 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
             });
           } else {
             // Add mock order for testing if no real orders exist
-            console.log("CustomerDrawer: No Supabase orders, adding mock order for testing");
+            console.log(
+              "CustomerDrawer: No Supabase orders, adding mock order for testing",
+            );
             supabaseOrders = [
               {
                 id: "mock-order-123",
@@ -114,16 +138,16 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
                     price: 180,
                     category: "Pulutan",
                     quantity: 2,
-                    notes: "Mock order for testing"
+                    notes: "Mock order for testing",
                   },
                   {
-                    id: "mock-item-2", 
+                    id: "mock-item-2",
                     name: "Sample Pork Sisig",
                     price: 200,
                     category: "Pulutan",
                     quantity: 1,
-                    notes: "Mock order for testing"
-                  }
+                    notes: "Mock order for testing",
+                  },
                 ],
                 timestamp: new Date().toISOString(),
                 customerName: "Sample Customer",
@@ -133,7 +157,10 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
             ];
           }
         } catch (error) {
-          console.error("CustomerDrawer: Error fetching Supabase orders:", error);
+          console.error(
+            "CustomerDrawer: Error fetching Supabase orders:",
+            error,
+          );
         }
       }
 
@@ -149,11 +176,19 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
   };
 
   const grandTotal = orders.reduce((sum, order) => {
-    return sum + (order.items?.reduce((s, i) => s + Number(i.price) * (i.quantity || 1), 0) || 0);
+    return (
+      sum +
+      (order.items?.reduce(
+        (s, i) => s + Number(i.price) * (i.quantity || 1),
+        0,
+      ) || 0)
+    );
   }, 0);
 
   const tableName = tableId
-    ? `Table ${tableId.replace("table-", "")}`
+    ? tableId === "takeout"
+      ? "Take Out Orders"
+      : `Table ${tableId.replace("table-", "")}`
     : "My Orders";
 
   return (
@@ -174,7 +209,7 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
           <div className="flex justify-between items-center mb-6">
             <div>
               <h2 className="text-2xl font-black tracking-tight text-palm">
-                My Orders
+                {tableId === "takeout" ? "Take Out Orders" : "My Orders"}
               </h2>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-ocean-400 mt-1">
                 {tableName}
@@ -192,7 +227,9 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
           {loading ? (
             <div className="mb-6 bg-ocean-800/50 border border-ocean-700/50 rounded-2xl px-5 py-4 text-center">
               <div className="w-6 h-6 border-2 border-palm/50 border-t-palm rounded-full animate-spin mx-auto mb-2"></div>
-              <p className="text-ocean-300 text-sm font-medium">Loading orders...</p>
+              <p className="text-ocean-300 text-sm font-medium">
+                Loading orders...
+              </p>
             </div>
           ) : orders.length > 0 ? (
             <div className="mb-6 bg-palm/20 border border-palm/30 rounded-2xl px-5 py-4 flex justify-between items-center">
@@ -208,8 +245,12 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
             </div>
           ) : (
             <div className="mb-6 bg-ocean-800/30 border border-ocean-700/30 rounded-2xl px-5 py-4 text-center">
-              <p className="text-ocean-400 text-sm font-medium">No orders yet</p>
-              <p className="text-ocean-500 text-xs mt-1">Add items to see your orders here</p>
+              <p className="text-ocean-400 text-sm font-medium">
+                No orders yet
+              </p>
+              <p className="text-ocean-500 text-xs mt-1">
+                Add items to see your orders here
+              </p>
             </div>
           )}
 
@@ -240,7 +281,8 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
                     <div className="flex justify-between items-start">
                       <div>
                         <p className="text-[10px] font-black uppercase tracking-widest text-ocean-400">
-                          Order #{order.id?.slice(-8) || `Local-${orderIndex + 1}`}
+                          Order #
+                          {order.id?.slice(-8) || `Local-${orderIndex + 1}`}
                         </p>
                         {order.customerName && (
                           <p className="text-xs text-palm font-medium mt-1">
@@ -258,7 +300,13 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
                       </div>
                       <div className="text-right">
                         <p className="text-lg font-black text-white">
-                          ₱{order.items?.reduce((s, i) => s + Number(i.price) * (i.quantity || 1), 0).toFixed(0) || 0}
+                          ₱
+                          {order.items
+                            ?.reduce(
+                              (s, i) => s + Number(i.price) * (i.quantity || 1),
+                              0,
+                            )
+                            .toFixed(0) || 0}
                         </p>
                         {order.fromSupabase ? (
                           <span className="text-[8px] bg-palm/20 text-palm px-2 py-1 rounded-full font-black">
@@ -271,6 +319,11 @@ export default function CustomerDrawer({ open, onClose, tableId }) {
                         ) : (
                           <span className="text-[8px] bg-ocean-500/20 text-ocean-400 px-2 py-1 rounded-full font-black">
                             Local
+                          </span>
+                        )}
+                        {order.orderType === "takeout" && (
+                          <span className="text-[8px] bg-orange-500/20 text-orange-400 px-2 py-1 rounded-full font-black ml-1">
+                            🛍️ Take Out
                           </span>
                         )}
                       </div>

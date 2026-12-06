@@ -81,7 +81,7 @@ export default function CustomerOrder() {
           setTable({
             id: `00000000-0000-4000-8000-${numericId.padStart(12, "0")}`,
             slug: tableId,
-            name: `Table ${numericId}`,
+            name: tableId === "takeout" ? "Take Out" : `Table ${numericId}`,
           });
           setMenuItems(mockMenuItems);
           setLoading(false);
@@ -119,7 +119,7 @@ export default function CustomerOrder() {
           currentTable = {
             id: deterministicId,
             slug: tableId,
-            name: `Table ${numericId}`,
+            name: tableId === "takeout" ? "Take Out" : `Table ${numericId}`,
           };
         }
         setTable(currentTable);
@@ -178,8 +178,10 @@ export default function CustomerOrder() {
 
           setHasActiveOrder(isActiveForMe || tableSessionOrders.length > 0);
           // Owners can always add orders, customers need PIN auth or active orders
+          // Takeout orders don't require PIN authentication
           setIsTakenByOther(
             isCustomer &&
+              tableId !== "takeout" &&
               !isActiveForMe &&
               tableSessionOrders.length === 0 &&
               !isPinAuthenticated,
@@ -200,7 +202,9 @@ export default function CustomerOrder() {
 
         // Filter out deleted items from database data
         const filteredMenuData = menuData
-          ? menuData.filter((item) => item && item.id && !deletedItems.includes(item.id))
+          ? menuData.filter(
+              (item) => item && item.id && !deletedItems.includes(item.id),
+            )
           : [];
 
         if (filteredMenuData && filteredMenuData.length > 0) {
@@ -231,7 +235,7 @@ export default function CustomerOrder() {
           () => {
             console.log("Menu changed in Supabase, refreshing...");
             loadData();
-          }
+          },
         )
         .subscribe();
     }
@@ -308,23 +312,23 @@ export default function CustomerOrder() {
 
   const handleAddNewItem = async (newItem) => {
     let itemToSave = { ...newItem };
-    
+
     // If we have a supabase connection, try to save it there first
     if (supabase && !isCustomer) {
       try {
         console.log("Saving/Updating menu item in Supabase:", newItem);
-        
+
         // Prepare data for Supabase
         const itemData = { ...newItem };
-        
+
         // Remove 'image_file' as it doesn't exist in the database schema
         const { image_file, ...dataToSync } = itemData;
-        
+
         // If it's a new item (has 'custom-' ID), let Supabase generate a UUID
         if (String(dataToSync.id).startsWith("custom-")) {
           delete dataToSync.id;
         }
-        
+
         // Ensure is_available is true for new items
         if (dataToSync.is_available === undefined) {
           dataToSync.is_available = true;
@@ -484,6 +488,7 @@ export default function CustomerOrder() {
         customerName: customerName.trim() || "Walk-in Customer",
         total: total,
         tableName: table.name,
+        orderType: tableId === "takeout" ? "takeout" : "dine_in",
       };
 
       // Save to localStorage only
@@ -518,6 +523,7 @@ export default function CustomerOrder() {
       table_id: table.id,
       status: "pending",
       customer_name: customerName.trim() || "Walk-in Customer",
+      order_type: tableId === "takeout" ? "takeout" : "dine_in",
     };
 
     console.log(
@@ -546,7 +552,7 @@ export default function CustomerOrder() {
       // 2️⃣ Insert each item into order_items table
       // Only insert items that have a valid UUID (not custom- string)
       const itemsToInsert = cart
-        .filter(item => {
+        .filter((item) => {
           // Simple UUID check: if it contains 'custom-', it's not a valid UUID for Supabase
           const idStr = String(item.id);
           return !idStr.includes("custom-");
@@ -558,8 +564,11 @@ export default function CustomerOrder() {
           notes: "",
         }));
 
-      console.log("Inserting order items (filtered for Supabase):", itemsToInsert);
-      
+      console.log(
+        "Inserting order items (filtered for Supabase):",
+        itemsToInsert,
+      );
+
       // Only proceed with insert if there are valid items to save to the DB
       if (itemsToInsert.length > 0) {
         const { error: itemsError } = await supabase
@@ -588,6 +597,7 @@ export default function CustomerOrder() {
         items: [...cart],
         timestamp: orderPayload.timestamp,
         customerName: customerName.trim() || "Walk-in Customer",
+        orderType: tableId === "takeout" ? "takeout" : "dine_in",
       };
       localStorage.setItem(
         "my_active_orders",
@@ -635,7 +645,7 @@ export default function CustomerOrder() {
           if (item && item.id) {
             if (itemMap.has(item.id)) {
               const existing = itemMap.get(item.id);
-              existing.quantity += (item.quantity || 1);
+              existing.quantity += item.quantity || 1;
             } else {
               itemMap.set(item.id, { ...item });
             }
@@ -652,12 +662,17 @@ export default function CustomerOrder() {
         0,
       ),
       tableId: tableId,
-      tableName: table?.name || `Table ${tableId.split("-")[1] || ""}`,
+      tableName:
+        table?.name ||
+        (tableId === "takeout"
+          ? "Take Out"
+          : `Table ${tableId.split("-")[1] || ""}`),
       timestamp: new Date().toISOString(),
       customerName:
         customerName.trim() ||
         sessionOrders[0]?.customerName ||
         "Walk-in Customer",
+      orderType: tableId === "takeout" ? "takeout" : "dine_in",
     };
 
     setSubmittedOrder(finalOrder);
@@ -670,28 +685,29 @@ export default function CustomerOrder() {
       // 1. Save to Supabase for cloud sync
       if (supabase) {
         try {
-          const { error } = await supabase
-            .from("completed_orders")
-            .insert([{
+          const { error } = await supabase.from("completed_orders").insert([
+            {
               id: submittedOrder.id,
               table_id: submittedOrder.tableId,
               table_name: submittedOrder.tableName,
               customer_name: submittedOrder.customerName,
               total: submittedOrder.total,
               items: submittedOrder.items,
-              timestamp: submittedOrder.timestamp
-            }]);
-          
-          if (error) console.error("Error saving completed order to Supabase:", error);
+              timestamp: submittedOrder.timestamp,
+              order_type: submittedOrder.orderType || "dine_in",
+            },
+          ]);
+
+          if (error)
+            console.error("Error saving completed order to Supabase:", error);
           else console.log("Completed order synced to cloud ✅");
 
           // Also update any active orders for this table in Supabase to 'completed'
           await supabase
             .from("orders")
-            .update({ status: 'completed' })
-            .eq('table_id', table.id)
-            .in('status', ['pending', 'preparing', 'ready']);
-
+            .update({ status: "completed" })
+            .eq("table_id", table.id)
+            .in("status", ["pending", "preparing", "ready"]);
         } catch (err) {
           console.error("Unexpected error syncing checkout:", err);
         }
@@ -925,31 +941,35 @@ export default function CustomerOrder() {
                     className="bg-white/50 border border-ocean-100/50 text-xs font-bold text-ocean-900 placeholder-ocean-400 focus:outline-none focus:ring-2 focus:ring-palm/30 rounded-xl px-3 py-1.5 w-24 sm:w-32"
                   />
                 </div>
-                <div className="flex flex-col gap-1">
-                  <p className="text-[8px] font-black uppercase tracking-widest text-ocean-400">
-                    Table PIN
-                  </p>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder={
-                      JSON.parse(localStorage.getItem("table_passwords") || "{}")[
-                        tableId?.replace("table-", "")
-                      ] || "PIN"
-                    }
-                    onChange={async (e) => {
-                      const val = e.target.value.replace(/[^0-9]/g, "");
-                      if (val && val.length <= 3) {
-                        const numericId = tableId?.replace("table-", "");
-                        const result = await (await import("../lib/tablePins")).savePin(numericId, val);
-                        if (result.ok) {
-                          e.target.placeholder = val;
-                        }
+                {tableId !== "takeout" && (
+                  <div className="flex flex-col gap-1">
+                    <p className="text-[8px] font-black uppercase tracking-widest text-ocean-400">
+                      Table PIN
+                    </p>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder={
+                        JSON.parse(
+                          localStorage.getItem("table_passwords") || "{}",
+                        )[tableId?.replace("table-", "")] || "PIN"
                       }
-                    }}
-                    className="bg-white/50 border border-ocean-100/50 text-xs font-bold text-ocean-900 placeholder-ocean-400 focus:outline-none focus:ring-2 focus:ring-palm/30 rounded-xl px-3 py-1.5 w-16 sm:w-20 text-center"
-                  />
-                </div>
+                      onChange={async (e) => {
+                        const val = e.target.value.replace(/[^0-9]/g, "");
+                        if (val && val.length <= 3) {
+                          const numericId = tableId?.replace("table-", "");
+                          const result = await (
+                            await import("../lib/tablePins")
+                          ).savePin(numericId, val);
+                          if (result.ok) {
+                            e.target.placeholder = val;
+                          }
+                        }
+                      }}
+                      className="bg-white/50 border border-ocean-100/50 text-xs font-bold text-ocean-900 placeholder-ocean-400 focus:outline-none focus:ring-2 focus:ring-palm/30 rounded-xl px-3 py-1.5 w-16 sm:w-20 text-center"
+                    />
+                  </div>
+                )}
               </div>
             )}
 
@@ -957,14 +977,18 @@ export default function CustomerOrder() {
               <p className="text-[8px] sm:text-[10px] text-ocean-400 font-black uppercase tracking-[0.2em]">
                 {hasActiveOrder
                   ? "Dugang Order — Add More"
-                  : "Island BBQ & Kitchen"}
+                  : tableId === "takeout"
+                    ? "🛍️ Take Out Order"
+                    : "Island BBQ & Kitchen"}
               </p>
               {hasActiveOrder && (
                 <button
                   onClick={handleCheckout}
                   className="bg-palm/10 text-palm hover:bg-palm hover:text-white px-2 sm:px-3 py-1 rounded-full text-[8px] sm:text-[9px] font-black uppercase tracking-widest transition-all border border-palm/20"
                 >
-                  Done Eating 🍽️
+                  {tableId === "takeout"
+                    ? "Done Ordering 🛍️"
+                    : "Done Eating 🍽️"}
                 </button>
               )}
             </div>
@@ -1013,7 +1037,9 @@ export default function CustomerOrder() {
           <div className="fixed top-20 sm:top-24 left-1/2 -translate-x-1/2 z-50 bg-palm text-white px-4 sm:px-6 py-2 sm:py-3 rounded-2xl shadow-2xl flex items-center gap-2 sm:gap-3 border-2 border-white/20 animate-bounce">
             <span className="text-lg sm:text-xl">✅</span>
             <span className="text-[10px] sm:text-xs font-black uppercase tracking-widest">
-              Order sent to kitchen!
+              {tableId === "takeout"
+                ? "Take Out order sent!"
+                : "Order sent to kitchen!"}
             </span>
           </div>
         )}
@@ -1040,6 +1066,7 @@ export default function CustomerOrder() {
         sessionOrders={sessionOrders}
         onUpdateQty={updateQuantity}
         onSubmit={submitOrder}
+        orderType={tableId === "takeout" ? "takeout" : "dine_in"}
       />
 
       {/* Receipt View */}

@@ -10,6 +10,16 @@ import AdminDrawer from "../AdminDrawer";
 
 const TABLE_VIBES = [
   {
+    emoji: "🥡",
+
+    tagline: "Take Out",
+
+    gradient: "from-orange-100/40 via-orange-200/60 to-orange-300/50",
+
+    accent: "text-orange-700",
+  },
+
+  {
     emoji: "🌅",
 
     tagline: "Sunset spot",
@@ -123,6 +133,7 @@ export default function TableLanding() {
 
   useEffect(() => {
     const mockTables = [
+      { id: "takeout", slug: "takeout", name: "Take Out" },
       { id: "1", slug: "table-1", name: "Table 1" },
 
       { id: "2", slug: "table-2", name: "Table 2" },
@@ -234,7 +245,7 @@ export default function TableLanding() {
           () => {
             console.log("Tables changed, refreshing...");
             loadData();
-          }
+          },
         )
         .subscribe();
 
@@ -246,7 +257,7 @@ export default function TableLanding() {
           () => {
             console.log("Orders changed, refreshing table statuses...");
             loadData();
-          }
+          },
         )
         .subscribe();
 
@@ -258,7 +269,7 @@ export default function TableLanding() {
           () => {
             console.log("Pins changed, refreshing...");
             loadData();
-          }
+          },
         )
         .subscribe();
     }
@@ -449,74 +460,78 @@ export default function TableLanding() {
                     className={`p-6 pt-0 bg-gradient-to-br ${vibe.gradient} space-y-3`}
                   >
                     <div className="pt-4 border-t border-ocean-950/5">
-                      <select
-                        value={
-                          manualStatuses[t.id] ||
-                          (isTaken || isMySession ? "occupied" : "available")
-                        }
-                        onChange={(e) =>
-                          handleManualStatusChange(t.id, e.target.value)
-                        }
-                        className="w-full bg-white/50 backdrop-blur-md border border-white/80 rounded-xl px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-ocean-900 focus:outline-none focus:ring-2 focus:ring-palm/30 transition-all cursor-pointer hover:bg-white/80 text-center"
-                      >
-                        <option value="available">🟢 Available</option>
-
-                        <option value="occupied">🔴 Occupied</option>
-                      </select>
-                    </div>
-
-                    {/* Table Password */}
-
-                    <div className="pt-1">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-ocean-500 mb-1.5">
-                        🔑 Customer PIN (1–100)
-                      </p>
-
-                      <div className="flex gap-2 items-center">
-                        <input
-                          type="number"
-                          min="1"
-                          max="100"
-                          placeholder={
-                            tablePasswords[t.id]
-                              ? `Current: ${tablePasswords[t.id]}`
-                              : "Enter 1-100"
+                      {t.id !== "takeout" && (
+                        <select
+                          value={
+                            manualStatuses[t.id] ||
+                            (isTaken || isMySession ? "occupied" : "available")
                           }
-                          value={passwordInputs[t.id] || ""}
                           onChange={(e) =>
-                            setPasswordInputs((prev) => ({
-                              ...prev,
-
-                              [t.id]: e.target.value,
-                            }))
+                            handleManualStatusChange(t.id, e.target.value)
                           }
-                          className="flex-1 bg-white/70 border border-white/80 rounded-xl px-3 py-2 text-xs font-bold text-ocean-900 focus:outline-none focus:ring-2 focus:ring-palm/30"
-                        />
-
-                        <button
-                          onClick={() => handleSetPassword(t.id, t.name)}
-                          className="bg-palm/90 hover:bg-palm text-white text-[9px] font-black uppercase tracking-widest px-3 py-2 rounded-xl transition-all"
+                          className="w-full bg-white/50 backdrop-blur-md border border-white/80 rounded-xl px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-ocean-900 focus:outline-none focus:ring-2 focus:ring-palm/30 transition-all cursor-pointer hover:bg-white/80 text-center"
                         >
-                          Set
-                        </button>
+                          <option value="available">🟢 Available</option>
 
-                        {tablePasswords[t.id] && (
-                          <button
-                            onClick={() => handleClearPassword(t.id)}
-                            className="bg-red-100 hover:bg-red-500 text-red-600 hover:text-white text-[9px] font-black uppercase tracking-widest px-2 py-2 rounded-xl transition-all"
-                            title="Clear password"
-                          >
-                            ✕
-                          </button>
-                        )}
-                      </div>
-
-                      {tablePasswords[t.id] && (
-                        <p className="text-[9px] text-palm font-bold mt-1">
-                          ✔ PIN active: {tablePasswords[t.id]}
-                        </p>
+                          <option value="occupied">🔴 Occupied</option>
+                        </select>
                       )}
                     </div>
+
+                    {/* Table Password - Hidden for Take Out */}
+
+                    {t.id !== "takeout" && (
+                      <div className="pt-1">
+                        <p className="text-[9px] font-black uppercase tracking-widest text-ocean-500 mb-1.5">
+                          🔑 Customer PIN (1–100)
+                        </p>
+
+                        <div className="flex gap-2 items-center">
+                          <input
+                            type="number"
+                            min="1"
+                            max="100"
+                            placeholder={
+                              tablePasswords[t.id]
+                                ? `Current: ${tablePasswords[t.id]}`
+                                : "Enter 1-100"
+                            }
+                            value={passwordInputs[t.id] || ""}
+                            onChange={(e) =>
+                              setPasswordInputs((prev) => ({
+                                ...prev,
+
+                                [t.id]: e.target.value,
+                              }))
+                            }
+                            className="flex-1 bg-white/70 border border-white/80 rounded-xl px-3 py-2 text-xs font-bold text-ocean-900 focus:outline-none focus:ring-2 focus:ring-palm/30"
+                          />
+
+                          <button
+                            onClick={() => handleSetPassword(t.id, t.name)}
+                            className="bg-palm/90 hover:bg-palm text-white text-[9px] font-black uppercase tracking-widest px-3 py-2 rounded-xl transition-all"
+                          >
+                            Set
+                          </button>
+
+                          {tablePasswords[t.id] && (
+                            <button
+                              onClick={() => handleClearPassword(t.id)}
+                              className="bg-red-100 hover:bg-red-500 text-red-600 hover:text-white text-[9px] font-black uppercase tracking-widest px-2 py-2 rounded-xl transition-all"
+                              title="Clear password"
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
+
+                        {tablePasswords[t.id] && (
+                          <p className="text-[9px] text-palm font-bold mt-1">
+                            ✔ PIN active: {tablePasswords[t.id]}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );

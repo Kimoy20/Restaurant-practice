@@ -28,7 +28,13 @@ export default function Login() {
 
         if (checkError && checkError.code !== "PGRST116") {
           console.error("Check error:", checkError);
-          setError("Registration failed. Please try again.");
+          console.error(
+            "Check error details:",
+            JSON.stringify(checkError, null, 2),
+          );
+          setError(
+            `Registration failed: ${checkError.message || "Unknown error"}`,
+          );
           return;
         }
 
@@ -53,12 +59,18 @@ export default function Login() {
 
         if (error) {
           console.error("Registration error:", error);
-          setError(`Registration failed: ${error.message}`);
+          console.error(
+            "Registration error details:",
+            JSON.stringify(error, null, 2),
+          );
+          setError(`Registration failed: ${error.message || "Unknown error"}`);
           return;
         }
 
         if (role === "owner") {
-          setError("Account created! Please wait for admin confirmation before you can log in.");
+          setError(
+            "Account created! Please wait for admin confirmation before you can log in.",
+          );
           setIsRegister(false);
           setEmail("");
           setPassword("");
@@ -88,7 +100,8 @@ export default function Login() {
 
         if (error && error.code !== "PGRST116") {
           console.error("Login error:", error);
-          setError("An error occurred. Please try again.");
+          console.error("Login error details:", JSON.stringify(error, null, 2));
+          setError(`Login failed: ${error.message || "Unknown error"}`);
           return;
         }
 
@@ -98,14 +111,19 @@ export default function Login() {
         }
 
         const isValidPassword = await verifyPassword(password, user.password);
-        if (!isValidPassword) {
+        // Also check if password matches plain text (for legacy users)
+        const isPlainTextMatch = password === user.password;
+
+        if (!isValidPassword && !isPlainTextMatch) {
           setError("Invalid email or password.");
           return;
         }
 
         // Check for admin/owner approval
         if (user.role === "owner" && !user.is_approved && !isAdminMode) {
-          setError("Your account is pending admin approval. Please wait for the admin to confirm your business.");
+          setError(
+            "Your account is pending admin approval. Please wait for the admin to confirm your business.",
+          );
           return;
         }
 
@@ -119,7 +137,7 @@ export default function Login() {
 
         localStorage.setItem("current_user", email);
         localStorage.setItem("user_role", isAdminMode ? "super_admin" : role);
-        
+
         if (isAdminMode) {
           navigate("/super-admin-dashboard", { replace: true });
         } else {
@@ -142,7 +160,7 @@ export default function Login() {
 
       <div className="relative w-full max-w-md bg-white/80 backdrop-blur-xl border border-white/40 shadow-island-lg rounded-[2.5rem] p-8 sm:p-10 z-10">
         <div className="text-center mb-10">
-          <button 
+          <button
             type="button"
             onClick={() => {
               const newCount = adminClickCount + 1;
@@ -158,7 +176,7 @@ export default function Login() {
             <span className="text-3xl">🌴</span>
           </button>
           <h1 className="heading-display text-3xl font-extrabold text-ocean-950 mb-2">
-            {isAdminMode 
+            {isAdminMode
               ? "Super Admin Login"
               : role === null
                 ? "Welcome to Siaro Kaw"

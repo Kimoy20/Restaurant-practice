@@ -6,7 +6,8 @@ create table if not exists public.users (
   id uuid primary key default gen_random_uuid(),
   email text unique not null,
   password text not null,
-  role text not null check (role in ('customer', 'owner')),
+  role text not null check (role in ('customer', 'owner', 'super_admin')),
+  is_approved boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -51,6 +52,14 @@ create table if not exists public.order_items (
   created_at timestamptz not null default now()
 );
 
+-- Table PINs for customer authentication
+create table if not exists public.table_pins (
+  table_id text primary key,
+  pin text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- Indexes for real-time and list performance
 create index if not exists idx_users_email on public.users(email);
 create index if not exists idx_orders_table_id on public.orders(table_id);
@@ -63,6 +72,7 @@ alter table public.tables enable row level security;
 alter table public.menu_items enable row level security;
 alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
+alter table public.table_pins enable row level security;
 
 create policy "Users are readable by everyone"
   on public.users for select using (true);
@@ -90,6 +100,18 @@ create policy "Anyone can create order items"
 
 create policy "Order items readable by everyone"
   on public.order_items for select using (true);
+
+create policy "Table PINs are readable by everyone"
+  on public.table_pins for select using (true);
+
+create policy "Anyone can create or update table PINs"
+  on public.table_pins for insert with check (true);
+
+create policy "Anyone can update table PINs"
+  on public.table_pins for update using (true);
+
+create policy "Anyone can delete table PINs"
+  on public.table_pins for delete using (true);
 
 -- Realtime: broadcast changes on orders for KDS
 alter publication supabase_realtime add table public.orders;
