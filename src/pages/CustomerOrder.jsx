@@ -621,6 +621,13 @@ export default function CustomerOrder() {
   };
 
   const submitOrder = async () => {
+    console.log("submitOrder called");
+    console.log("table:", table);
+    console.log("tableId:", tableId);
+    console.log("cart:", cart);
+    console.log("cart length:", cart.length);
+    console.log("supabase:", supabase);
+
     if (!table?.id || cart.length === 0) {
       alert("Cannot submit order: missing table or cart is empty.");
       return;
@@ -630,6 +637,13 @@ export default function CustomerOrder() {
     // Fallback tables have deterministic UUIDs or the special takeout ID
     const isFallbackTable =
       tableId === "takeout" || table.id === generateDeterministicUUID(tableId); // Check if it's our deterministic UUID
+
+    console.log("isFallbackTable:", isFallbackTable);
+    console.log(
+      "generateDeterministicUUID(tableId):",
+      generateDeterministicUUID(tableId),
+    );
+    console.log("table.id:", table.id);
 
     if (isFallbackTable) {
       // For fallback tables (including takeout), save to both localStorage AND Supabase
