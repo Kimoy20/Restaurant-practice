@@ -364,42 +364,50 @@ export default function CustomerOrder() {
             const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
             const filePath = `menu-items/${fileName}`;
 
-            // Upload to Supabase Storage
-            const { data: uploadData, error: uploadError } =
-              await supabase.storage
-                .from("menu-images")
-                .upload(filePath, file, {
-                  cacheControl: "3600",
-                  upsert: false,
-                });
+            // First, check if the bucket exists
+            const { data: buckets, error: bucketError } =
+              await supabase.storage.listBuckets();
+            const bucketExists = buckets?.some((b) => b.name === "menu-images");
 
-            if (uploadError) {
+            if (!bucketExists) {
               console.error(
-                "Error uploading image to Supabase Storage:",
-                uploadError,
+                "menu-images bucket does not exist in Supabase Storage",
               );
-              // Check if bucket doesn't exist
-              if (
-                uploadError.message?.includes("bucket") ||
-                uploadError.message?.includes("not found")
-              ) {
-                alert(
-                  "⚠️ Image upload failed: Please create a 'menu-images' bucket in Supabase Storage dashboard (Storage → New Bucket → menu-images → Public)",
+              alert(
+                "⚠️ Image upload failed: Please create a 'menu-images' bucket in Supabase Storage dashboard first!\n\nSteps:\n1. Go to Supabase Dashboard → Storage\n2. Click 'New Bucket'\n3. Name it 'menu-images'\n4. Set it to Public\n5. Click Create",
+              );
+              // Continue without image
+            } else {
+              // Upload to Supabase Storage
+              const { data: uploadData, error: uploadError } =
+                await supabase.storage
+                  .from("menu-images")
+                  .upload(filePath, file, {
+                    cacheControl: "3600",
+                    upsert: false,
+                  });
+
+              if (uploadError) {
+                console.error(
+                  "Error uploading image to Supabase Storage:",
+                  uploadError,
                 );
-              } else {
                 alert(
                   `⚠️ Image upload failed: ${uploadError.message}. Item will be saved without image.`,
                 );
-              }
-            } else {
-              // Get public URL
-              const { data: urlData } = supabase.storage
-                .from("menu-images")
-                .getPublicUrl(filePath);
+              } else {
+                // Get public URL
+                const { data: urlData } = supabase.storage
+                  .from("menu-images")
+                  .getPublicUrl(filePath);
 
-              if (urlData?.publicUrl) {
-                itemData.image_url = urlData.publicUrl;
-                console.log("Image uploaded successfully:", urlData.publicUrl);
+                if (urlData?.publicUrl) {
+                  itemData.image_url = urlData.publicUrl;
+                  console.log(
+                    "Image uploaded successfully:",
+                    urlData.publicUrl,
+                  );
+                }
               }
             }
           } catch (uploadErr) {
