@@ -6,6 +6,35 @@ import CartDrawer from "../CartDrawer";
 import Receipt from "../Receipt";
 import CustomerDrawer from "../CustomerDrawer";
 import { fetchAllPins } from "../lib/tablePins";
+
+// Generate a deterministic UUID from a string (for consistent table IDs)
+function generateDeterministicUUID(str) {
+  // Simple hash function to create a consistent UUID-like string
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = (hash << 5) - hash + char;
+    hash = hash & hash; // Convert to 32-bit integer
+  }
+
+  // Create a UUID-like format: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
+  const hex = Math.abs(hash).toString(16).padStart(8, "0");
+  const hex2 = Math.abs(hash * 2)
+    .toString(16)
+    .padStart(4, "0");
+  const hex3 = Math.abs(hash * 3)
+    .toString(16)
+    .padStart(4, "0");
+  const hex4 = Math.abs(hash * 4)
+    .toString(16)
+    .padStart(4, "0");
+  const hex5 = Math.abs(hash * 5)
+    .toString(16)
+    .padStart(12, "0");
+
+  return `${hex}-${hex2}-4${hex3.slice(1)}-${hex4}-${hex5}`;
+}
+
 export default function CustomerOrder() {
   const { tableId } = useParams();
   const userRole = localStorage.getItem("user_role");
@@ -119,7 +148,8 @@ export default function CustomerOrder() {
           console.warn("Table fetch issue, using fallback:", tableError);
           // Generate deterministic UUID based on table slug for consistency
           const numericId = tableId.split("-")[1] || "1";
-          const deterministicId = crypto.randomUUID();
+          // Create a deterministic UUID from the table slug
+          const deterministicId = generateDeterministicUUID(tableId);
           currentTable = {
             id: deterministicId,
             slug: tableId,
@@ -550,8 +580,9 @@ export default function CustomerOrder() {
     }
 
     // Check if we're using a fallback table (not from database) or takeout
+    // Fallback tables have deterministic UUIDs or the special takeout ID
     const isFallbackTable =
-      table.id.startsWith("00000000-0000-4000-8000-") || tableId === "takeout";
+      tableId === "takeout" || table.id === generateDeterministicUUID(tableId); // Check if it's our deterministic UUID
 
     if (isFallbackTable) {
       // For fallback tables (including takeout), save to both localStorage AND Supabase
@@ -588,18 +619,25 @@ export default function CustomerOrder() {
       setShowOrderSuccess(true);
       setTimeout(() => setShowOrderSuccess(false), 3000);
 
-      // Also try to save to Supabase for cross-device sync (takeout only)
-      if (tableId === "takeout" && supabase) {
+      // Also try to save to Supabase for cross-device sync (all fallback tables)
+      if (supabase) {
         try {
-          // Use a special UUID for takeout orders that won't conflict
-          const takeoutTableId = "00000000-0000-4000-8000-000000000001";
+          // Use deterministic UUID for the table
+          const tableIdForDb =
+            tableId === "takeout"
+              ? "00000000-0000-4000-8000-000000000001"
+              : table.id; // Use the deterministic UUID we generated
 
           const orderPayload = {
             id: orderId,
-            table_id: takeoutTableId,
+            table_id: tableIdForDb,
             status: "pending",
-            customer_name: customerName.trim() || "Take Out Customer",
-            order_type: "takeout",
+            customer_name:
+              customerName.trim() ||
+              (tableId === "takeout"
+                ? "Take Out Customer"
+                : "Walk-in Customer"),
+            order_type: tableId === "takeout" ? "takeout" : "dine_in",
           };
 
           const { data: orderData, error: orderError } = await supabase
@@ -609,10 +647,10 @@ export default function CustomerOrder() {
             .single();
 
           if (orderError) {
-            console.error("Takeout order Supabase error:", orderError);
+            console.error("Fallback table order Supabase error:", orderError);
             // Don't alert - localStorage save already succeeded
           } else {
-            console.log("Takeout order saved to Supabase ✅", orderData);
+            console.log("Fallback table order saved to Supabase ✅", orderData);
 
             // Save order items if possible
             const itemsToInsert = cart
@@ -629,7 +667,7 @@ export default function CustomerOrder() {
             }
           }
         } catch (err) {
-          console.error("Takeout Supabase sync error:", err);
+          console.error("Fallback table Supabase sync error:", err);
           // Don't alert - localStorage save already succeeded
         }
       }
@@ -809,14 +847,19 @@ export default function CustomerOrder() {
     // Record this order globally for sales tracking
     if (submittedOrder) {
       const isTakeout = tableId === "takeout";
+      const isFallbackTable =
+        tableId === "takeout" ||
+        table.id === generateDeterministicUUID(tableId);
 
-      // 1. Save to Supabase for cloud sync (including takeout orders)
+      // 1. Save to Supabase for cloud sync (including fallback tables)
       if (supabase) {
         try {
-          // Use special UUID for takeout orders
+          // Use appropriate table ID for database
           const tableIdForDb = isTakeout
             ? "00000000-0000-4000-8000-000000000001"
-            : submittedOrder.tableId;
+            : isFallbackTable
+              ? table.id // Use deterministic UUID for fallback tables
+              : submittedOrder.tableId;
 
           const { error } = await supabase.from("completed_orders").insert([
             {
